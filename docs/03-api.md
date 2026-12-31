@@ -21,6 +21,8 @@ A scope or subject is a slug, an entity id, or `workspace/slug`. A slug that exi
 - auth: login, logout, `GET /v1/auth/me` (principal, scopes, and which are writable), password change;
 - users: list, create, patch (display name, role, disabled). Creating and patching are administrator-only, and the last enabled administrator cannot be disabled. Listing is not: shared memory is unusable if you cannot see who your colleagues are. It returns the people the caller shares an organization with; an administrator also sees every account. Email and key activity are shown only to the person and to an administrator;
 - api-keys: list, create, revoke. Only the person a key belongs to can create it, because it opens everything they can reach; an administrator may revoke any. The secret is returned once;
+- organizations: `POST /v1/organizations` (the creator owns it), `GET /v1/organizations/{slug or id}/members`, `PATCH` and `DELETE …/members/{user_id}`, and `GET`, `POST` and `DELETE …/invites`. Members see who else is in; only owners change roles, remove people or invite, and anyone may remove themselves. The last owner cannot leave or be demoted (`409`). Renaming is `PATCH /v1/entities/{id}`;
+- invites (decisions/0090): `POST /v1/invites/preview` says what a link opens, `/accept` joins with the caller's account, and `/register` creates an account and joins. The secret travels only in the body, and an unusable link is `404`;
 - entities: list, create, get, patch, archive, aliases, members, `POST /v1/entities/resolve` (a conversational name to an entity), and `GET /v1/entities/{slug}/profile` (what the caller's workspaces know *about* this entity, and what lives *in* its scope). An entity is created in the selected workspace. Only an owner of it or of its organization changes who can see it;
 - evidence: `POST /v1/evidence/events`, `POST /v1/evidence/events:batch` (up to 100), session close;
 - memory: create, patch, archive, restore, review, list, get, sources, history, `POST /v1/memories/search`, `POST /v1/memories/forget` (by request or ids, dry run by default), retrieval runs, and scoped feedback;
@@ -47,4 +49,4 @@ Search responses carry component scores, dropped ids by reason, `policy_id`, tok
 
 Long operations return a durable `job_id` and are inspected or cancelled through `/v1/jobs/{id}`. `POST /v1/admin/reextract` plans a re-extraction and never rewrites the store.
 
-`GET /healthz` reveals only `{"ok": true}`. `/readyz` is public for orchestration and reports database, index, and embedder separately. Everything under `/v1` requires a credential; the request body limit is 2 MB.
+`GET /healthz` reveals only `{"ok": true}`. `/readyz` is public for orchestration and reports database, index, and embedder separately. Everything under `/v1` requires a credential except signing in and out and previewing or registering with an invitation, which are rate limited by address; the request body limit is 2 MB.

@@ -36,6 +36,12 @@ Reference = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1
 EventDate = Annotated[
     str, StringConstraints(strip_whitespace=True, pattern=r"^\d{4}(-\d{2}(-\d{2})?)?$")
 ]
+# What the database will take, so a bad one is a 422 that says so.
+NewHandle = Annotated[
+    str, StringConstraints(strip_whitespace=True, pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{1,62}$")
+]
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+InviteToken = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 Password = Annotated[str, StringConstraints(min_length=12, max_length=200)]
 
 
@@ -59,8 +65,8 @@ class PasswordChangeIn(StrictModel):
 
 
 class UserIn(StrictModel):
-    handle: Identifier
-    display_name: ShortText
+    handle: NewHandle
+    display_name: Name
     password: Password
     role: Literal["admin", "member"] = "member"
     email: Identifier | None = None
@@ -99,6 +105,33 @@ class AliasIn(StrictModel):
 
 class MemberIn(StrictModel):
     role: Literal["owner", "member", "viewer"] = "member"
+
+
+class OrganizationIn(StrictModel):
+    name: Name
+    slug: NewSlug | None = None
+
+
+class OrganizationMemberIn(StrictModel):
+    role: Literal["owner", "member", "viewer"]
+
+
+class InviteIn(StrictModel):
+    # Ownership is given to somebody already inside, never by a link.
+    role: Literal["member", "viewer"] = "member"
+    # Who it is for, so the owner can tell open links apart.
+    label: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ""
+
+
+class InviteTokenIn(StrictModel):
+    token: InviteToken
+
+
+class RegisterIn(StrictModel):
+    token: InviteToken
+    handle: NewHandle
+    display_name: Name
+    password: Password
 
 
 class ResolveIn(StrictModel):
@@ -334,6 +367,24 @@ class WorkspaceView(View):
     name: str
     kind: Literal["personal", "organization"]
     role: Literal["owner", "member", "viewer"]
+
+
+class OrganizationMemberView(View):
+    user_id: str
+    handle: str
+    display_name: str
+    role: Literal["owner", "member", "viewer"]
+    joined_at: str | None
+    disabled: bool
+
+
+class InviteView(View):
+    id: str
+    role: Literal["member", "viewer"]
+    label: str
+    invited_by: str
+    created_at: str | None
+    expires_at: str | None
 
 
 class ScopeView(View):
@@ -918,6 +969,24 @@ class SessionOut(StrictModel):
     csrf_required_header: str = auth.CSRF_HEADER
 
 
+class InvitePreviewOut(StrictModel):
+    organization: str
+    invited_by: str
+    role: Literal["member", "viewer"]
+    expires_at: str
+
+
+class InviteCreatedOut(StrictModel):
+    id: str
+    role: Literal["member", "viewer"]
+    label: str
+    invited_by: str
+    created_at: str
+    expires_at: str
+    # The only time this value exists outside the caller's hands.
+    token: str
+
+
 class KeyCreatedOut(StrictModel):
     id: str
     name: str
@@ -991,6 +1060,14 @@ class MetricsOut(FlexibleOut):
 
 class UsersOut(ItemsOut):
     items: list[UserView]
+
+
+class OrganizationMembersOut(ItemsOut):
+    items: list[OrganizationMemberView]
+
+
+class InvitesOut(ItemsOut):
+    items: list[InviteView]
 
 
 class ApiKeysOut(ItemsOut):

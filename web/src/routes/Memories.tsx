@@ -126,8 +126,8 @@ const BULK_LABEL: Record<BulkAction, string> = {
 };
 
 export function Memories() {
-  const search = useSearch({ from: "/memories" }) as MemorySearch;
-  const navigate = useNavigate({ from: "/memories" });
+  const search = useSearch({ from: "/signed-in/w/$workspace/memories" }) as MemorySearch;
+  const navigate = useNavigate({ from: "/w/$workspace/memories" });
   const client = useQueryClient();
   const [selection, setSelection] = useState<RowSelectionState>({});
   const [adding, setAdding] = useState(false);
@@ -373,7 +373,7 @@ export function Memories() {
     <>
       <div className="page-header">
         <div>
-          <span className="eyebrow">TEAM MEMORY</span>
+          <span className="eyebrow">MEMORY</span>
           <h1>Memories</h1>
           <p>
             Every fact the store holds in a space you can read. Automatic writes arrive pending and
@@ -491,7 +491,7 @@ export function Memories() {
           )
         ) : (
           <TooltipProvider delayDuration={350}>
-            <table className="data-table" role="grid" aria-rowcount={total}>
+            <table className="data-table memories-table" role="grid" aria-rowcount={total}>
               <thead>
                 {table.getHeaderGroups().map((group) => (
                   <tr key={group.id}>

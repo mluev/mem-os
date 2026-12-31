@@ -196,7 +196,7 @@ export function Overview() {
           <span className="eyebrow">MEMORY, NOT WORKFLOW</span>
           <h1>Overview</h1>
           <p>
-            What the team remembers, how accurately, at what cost, and what is waiting on a person.
+            What is remembered here, how accurately, at what cost, and what is waiting on a person.
             Everything below covers the last {days} days.
           </p>
         </div>
@@ -219,7 +219,7 @@ export function Overview() {
               ))}
             </TabsList>
           </Tabs>
-          <Link to="/search" className="button button-secondary"><Search size={14} /> Search</Link>
+          <Link from="/w/$workspace" to="/w/$workspace/search" className="button button-secondary"><Search size={14} /> Search</Link>
         </div>
       </div>
 
@@ -245,7 +245,7 @@ export function Overview() {
                 ? `Oldest waiting since ${relativeTime(oldest)}`
                 : `${compact(pending)} unconfirmed memories`
           }
-          to="/review"
+          to="/w/$workspace/review"
         />
         <Stat
           icon={<Wallet size={15} />}
@@ -283,7 +283,7 @@ export function Overview() {
               <h2>Needs attention</h2>
               <p>Unconfirmed facts, unplaced names, conflicts and failed work.</p>
             </div>
-            <Link to="/review" className="header-link">Review all →</Link>
+            <Link from="/w/$workspace" to="/w/$workspace/review" className="header-link">Review all →</Link>
           </div>
           {attention.isLoading ? (
             <p className="quiet-empty">Reading the queue…</p>
@@ -302,7 +302,7 @@ export function Overview() {
                         .join(" · ")}
                     </span>
                   </div>
-                  <Link to="/review" search={{ kind: item.kind }} className="header-link">Open</Link>
+                  <Link from="/w/$workspace" to="/w/$workspace/review" search={{ kind: item.kind }} className="header-link">Open</Link>
                 </div>
               ))}
             </div>
@@ -315,7 +315,7 @@ export function Overview() {
               <h2>Recently changed</h2>
               <p>Newest first by last change, so a rewritten fact rises to the top.</p>
             </div>
-            <Link to="/memories" className="header-link">Browse all →</Link>
+            <Link from="/w/$workspace" to="/w/$workspace/memories" className="header-link">Browse all →</Link>
           </div>
           {recent.isLoading ? (
             <p className="quiet-empty">Loading…</p>
@@ -446,7 +446,7 @@ export function Overview() {
               <h2>Where memory accumulates</h2>
               <p>Memories held in a scope plus memories about it.</p>
             </div>
-            <Link to="/entities" className="header-link">Entities →</Link>
+            <Link from="/w/$workspace" to="/w/$workspace/entities" className="header-link">Entities →</Link>
           </div>
           <HBar
             items={entityRows.map((entity) => ({
@@ -455,7 +455,7 @@ export function Overview() {
               text: `${entity.name} (${entity.kind})`,
               hint: `${entity.in_scope} in scope · ${entity.about} about`,
               label: (
-                <Link to="/entities/$slug" params={{ slug: entity.slug }}>
+                <Link from="/w/$workspace" to="/w/$workspace/entities/$slug" params={{ slug: entity.slug }}>
                   {entity.name}
                 </Link>
               ),
@@ -548,7 +548,7 @@ export function Overview() {
               <h2>Was it useful?</h2>
               <p>Feedback on retrieved memories. The only signal that comes from a person.</p>
             </div>
-            <Link to="/feedback" className="header-link">Feedback →</Link>
+            <Link from="/w/$workspace" to="/w/$workspace/feedback" className="header-link">Feedback →</Link>
           </div>
           <StackedBars
             rows={feedbackRows}
@@ -578,7 +578,7 @@ export function Overview() {
                 administrators only.
               </p>
             </div>
-            <Link to="/team" className="header-link">Team →</Link>
+            <Link from="/w/$workspace" to="/w/$workspace/accounts" className="header-link">Accounts →</Link>
           </div>
           <ChartFrame
             plain
@@ -716,7 +716,7 @@ function Stat({
   label: string;
   value: string;
   note: string;
-  to?: "/review";
+  to?: "/w/$workspace/review";
   bar?: number | null;
 }) {
   const body = (
@@ -745,7 +745,7 @@ function Stat({
     </>
   );
   return to ? (
-    <Link to={to} className="card stat-card" style={{ display: "block" }}>{body}</Link>
+    <Link from="/w/$workspace" to={to} className="card stat-card" style={{ display: "block" }}>{body}</Link>
   ) : (
     <Card className="stat-card">{body}</Card>
   );

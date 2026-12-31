@@ -42,7 +42,7 @@ from psycopg_pool import ConnectionPool as _PsycopgPool
 
 logger = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 DDL_V1 = """
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
@@ -648,7 +648,30 @@ CREATE TRIGGER memories_subject_in_workspace
     FOR EACH ROW EXECUTE FUNCTION memkit_check_subject();
 """
 
-MIGRATIONS: dict[int, str] = {1: DDL_V1, 2: DDL_V2, 3: DDL_V3, 4: DDL_V4}
+# v5: invitations into an organization (decisions/0090). A link stands for its
+# sender, so it goes when they are erased. It also goes when the person who used
+# it is, because the label usually names them.
+DDL_V5 = """
+CREATE TABLE organization_invites (
+    id               uuid PRIMARY KEY,
+    organization_id  uuid NOT NULL REFERENCES entities ON DELETE CASCADE,
+    role             text NOT NULL CHECK (role IN ('member','viewer')),
+    label            text NOT NULL DEFAULT '' CHECK (length(label) <= 200),
+    token_hash       text NOT NULL UNIQUE,
+    created_by       uuid NOT NULL REFERENCES users ON DELETE CASCADE,
+    created_at       timestamptz NOT NULL DEFAULT now(),
+    expires_at       timestamptz NOT NULL,
+    accepted_at      timestamptz,
+    accepted_by      uuid REFERENCES users ON DELETE CASCADE,
+    revoked_at       timestamptz,
+    CHECK ((accepted_at IS NULL) = (accepted_by IS NULL)),
+    CHECK (accepted_at IS NULL OR revoked_at IS NULL)
+);
+CREATE INDEX organization_invites_open ON organization_invites(organization_id, created_at DESC)
+    WHERE accepted_at IS NULL AND revoked_at IS NULL;
+"""
+
+MIGRATIONS: dict[int, str] = {1: DDL_V1, 2: DDL_V2, 3: DDL_V3, 4: DDL_V4, 5: DDL_V5}
 MIGRATION_CHECKSUMS = {
     version: sha256(ddl.encode()).hexdigest() for version, ddl in MIGRATIONS.items()
 }

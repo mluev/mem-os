@@ -21,7 +21,7 @@ from unittest.mock import patch
 import psycopg
 from psycopg.types.json import Jsonb
 
-from memkit import auth, config, entities, jobs, principal, privacy, store, users
+from memkit import auth, config, entities, jobs, organizations, principal, privacy, store, users
 from memkit.http import WORKSPACE_HEADER
 from tests.fixtures import PASSWORD, make_judge_run, make_session
 from tests.httpharness import ApiTestCase, guarded_operations
@@ -118,6 +118,9 @@ class TwoOrganizations(ApiTestCase):
                    VALUES (%s,%s,'retention',%s,1,'{}'::jsonb)""",
                 (f"{MARK}-policy", project_id, f"{MARK} policy"),
             )
+            invite = organizations.create_invite(
+                self.db, organization_id=org_id, created_by=carol, label=f"for {MARK}"
+            )
             key_id = str(
                 self.db.execute("SELECT id FROM api_keys WHERE user_id=%s", (carol,)).fetchone()[
                     "id"
@@ -132,6 +135,7 @@ class TwoOrganizations(ApiTestCase):
             run=run_id,
             item=item_id,
             key=key_id,
+            invite=str(invite.row["id"]),
         )
 
     def join(self, who: str, role: str = "member") -> None:
@@ -161,6 +165,8 @@ class RouteSweepTest(TwoOrganizations):
             "{user_id}": self.user_ids["carol"],
             "{slug}": self.rival.project,
             "{alias}": f"{MARK}-repo",
+            "{organization}": self.rival.org,
+            "{invite_id}": self.rival.invite,
         }
         for name, value in values.items():
             path = path.replace(name, value)
@@ -207,6 +213,12 @@ class RouteSweepTest(TwoOrganizations):
         "POST /v1/users": None,
         "PATCH /v1/users/{user_id}": None,
         "POST /v1/users/{user_id}/erase": None,
+        "POST /v1/organizations": None,
+        "PATCH /v1/organizations/{organization}/members/{user_id}": {"role": "viewer"},
+        "DELETE /v1/organizations/{organization}/members/{user_id}": {},
+        "POST /v1/organizations/{organization}/invites": {"role": "member"},
+        "DELETE /v1/organizations/{organization}/invites/{invite_id}": {},
+        "POST /v1/invites/accept": {"token": "guessed"},
         "POST /v1/entities": None,
         "PATCH /v1/entities/{slug}": {"name": "Taken over"},
         "POST /v1/entities/{slug}/archive": {},
@@ -273,6 +285,7 @@ class RouteSweepTest(TwoOrganizations):
                  JOIN entities e ON e.id=b.entity_id WHERE e.workspace_id=%s ORDER BY 1,2""",
             """SELECT p.id FROM policies p JOIN entities e ON e.id=p.scope_id
                 WHERE e.workspace_id=%s ORDER BY 1""",
+            "SELECT id,revoked_at,accepted_at FROM organization_invites WHERE organization_id=%s",
             "SELECT status FROM needs_attention WHERE payload->>'workspace_id'=%s",
         )
         return [

@@ -473,7 +473,13 @@ def _erase_database(
             (vectors.RAW, message_ids),
         )
         # An organization nobody else is in, holding nothing, goes with its
-        # owner. One that still holds somebody's record stays.
+        # owner. One that still holds somebody's record stays. Locked first, so
+        # nobody accepts an invitation into one while it is being deleted.
+        conn.execute(
+            """SELECT e.id FROM entities e JOIN memberships m ON m.entity_id=e.id
+                WHERE m.user_id=%s AND e.kind='team' ORDER BY e.id FOR UPDATE OF e""",
+            (user_id,),
+        )
         for owned in _sole_ownerships(conn, user_id=user_id):
             if not owned["others"] and not owned["has_memories"]:
                 conn.execute("DELETE FROM entities WHERE workspace_id=%s", (owned["id"],))

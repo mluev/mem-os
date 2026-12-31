@@ -31,7 +31,7 @@ What the upgrade does to existing data:
 
 What changes for people:
 
-- A new account belongs to no organization, and a new instance has none. Create one with `memkit organizations create "Acme" --owner alice` and add people with `memkit organizations member acme --user bob`. `MEMKIT_TEAM_NAME` is no longer read.
+- A new account belongs to no organization, and a new instance has none. Create one from the switcher in the dashboard and invite people from its Members screen, or use `memkit organizations create "Acme" --owner alice` and `memkit organizations member acme --user bob`. `MEMKIT_TEAM_NAME` is no longer read.
 - A conversation is personal unless its scope or `X-Memkit-Workspace` says otherwise. A repository name no longer routes a conversation into an organization that was not selected.
 - Administrators no longer read other people's transcripts, model runs or job results, and cannot create keys for them. They still manage accounts and revoke keys.
 - `memkit erase` refuses to erase the only owner of an organization that has other members. Make somebody else an owner first.
@@ -39,6 +39,10 @@ What changes for people:
 `memkit doctor` reports organizations that have no owner, which replaying an erasure onto an older backup can leave behind; repair one with `memkit organizations member <slug> --user <handle> --role owner`.
 
 `MEMKIT_WORKSPACE_MONTHLY_COST_LIMIT_USD` sets a ceiling for each workspace under the instance's own. It is 0, meaning none, until set.
+
+## Upgrade from schema v4 to v5
+
+Schema v5 (decisions/0090) adds one empty table for invitations and changes no existing row. It is applied on start. An older binary refuses the new schema, so take a protected archive first, as for v4.
 
 ## Opt-in switches (October 2026)
 

@@ -61,23 +61,24 @@ export function MemoryAddDialog({
   const client = useQueryClient();
   const options = useMemoryOptions();
   const ownSlug = options.ownScope?.slug ?? "";
+  const homeSlug = options.homeScope?.writable ? options.homeScope.slug : "";
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
       text: "",
       kind: "preference",
-      scope: ownSlug,
+      scope: homeSlug,
       subject: "",
       importance: 0.6,
       source_role: "manual",
     },
   });
 
-  // The caller's own space is the default, and it is only known once
+  // The workspace on screen is the default, and it is only known once
   // /v1/auth/me answers.
   useEffect(() => {
-    if (ownSlug && !form.getValues("scope")) form.setValue("scope", ownSlug);
-  }, [ownSlug, form]);
+    if (homeSlug && !form.getValues("scope")) form.setValue("scope", homeSlug);
+  }, [homeSlug, form]);
 
   const values = form.watch();
   const confirmedOnSave =

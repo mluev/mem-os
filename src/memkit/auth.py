@@ -81,7 +81,7 @@ class MintedKey:
         return f"{KEY_PREFIX}_{self.prefix}_{self.secret}"
 
 
-def _token_hash(secret: str) -> str:
+def token_hash(secret: str) -> str:
     return sha256(secret.encode()).hexdigest()
 
 
@@ -97,7 +97,7 @@ def mint_api_key(conn: psycopg.Connection, *, user_id: str, name: str) -> Minted
     conn.execute(
         """INSERT INTO api_keys (id,user_id,name,key_prefix,key_hash)
            VALUES (%s,%s,%s,%s,%s)""",
-        (key_id, user_id, name.strip(), prefix, _token_hash(secret)),
+        (key_id, user_id, name.strip(), prefix, token_hash(secret)),
     )
     return MintedKey(id=key_id, prefix=prefix, secret=secret)
 
@@ -123,7 +123,7 @@ def resolve_api_key(conn: psycopg.Connection, token: str) -> str | None:
     ).fetchone()
     if row is None:
         return None
-    if not secrets.compare_digest(str(row["key_hash"]), _token_hash(secret)):
+    if not secrets.compare_digest(str(row["key_hash"]), token_hash(secret)):
         return None
     conn.execute("UPDATE api_keys SET last_used_at=now() WHERE id=%s", (row["id"],))
     return str(row["user_id"])
@@ -175,7 +175,7 @@ def start_session(
         (
             str(uuid.uuid4()),
             user_id,
-            _token_hash(token),
+            token_hash(token),
             utcnow() + timedelta(days=ttl_days),
             _as_ip(ip),
             (user_agent or "")[:500] or None,
@@ -192,7 +192,7 @@ def resolve_session(conn: psycopg.Connection, token: str, *, ttl_days: int) -> s
         """SELECT s.id, s.user_id FROM auth_sessions s JOIN users u ON u.id = s.user_id
             WHERE s.token_hash=%s AND s.revoked_at IS NULL AND s.expires_at > now()
               AND u.disabled_at IS NULL""",
-        (_token_hash(token),),
+        (token_hash(token),),
     ).fetchone()
     if row is None:
         return None
@@ -206,7 +206,7 @@ def resolve_session(conn: psycopg.Connection, token: str, *, ttl_days: int) -> s
 def revoke_session(conn: psycopg.Connection, token: str) -> None:
     conn.execute(
         "UPDATE auth_sessions SET revoked_at=now() WHERE token_hash=%s AND revoked_at IS NULL",
-        (_token_hash(token),),
+        (token_hash(token),),
     )
 
 
@@ -215,7 +215,7 @@ def revoke_all_sessions(conn: psycopg.Connection, *, user_id: str, keep: str | N
     # The cast is required, not cosmetic: an untyped NULL parameter in a
     # comparison leaves Postgres unable to infer the type and the whole
     # statement fails, which made every password change a 500.
-    kept = _token_hash(keep) if keep else None
+    kept = token_hash(keep) if keep else None
     conn.execute(
         """UPDATE auth_sessions SET revoked_at=now()
             WHERE user_id=%s AND revoked_at IS NULL

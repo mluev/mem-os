@@ -92,7 +92,7 @@ synchronization part of everyday work. Its references cover
   `install-claude-code` copies works through `memos`, so install and connect
   the CLI as well.
 
-Add other people with `memkit users create`. A new account sees only its own memory, so create an organization with `memkit organizations create "Acme" --owner alice --slug acme`, let people in with `memkit organizations member acme --user bob`, and give shared work a scope of its own with `memkit entities create "Shop" --workspace acme --kind project --alias магазин`. Aliases are what let a name in conversation route to an entity.
+Sign in to the dashboard, create an organization from the switcher at the top left, and send people an invitation link from its Members screen. They choose their own handle and password. The same can be done on the server with `memkit users create`, `memkit organizations create "Acme" --owner alice --slug acme` and `memkit organizations member acme --user bob`. Give shared work a scope of its own with `memkit entities create "Shop" --workspace acme --kind project --alias магазин`. Aliases are what let a name in conversation route to an entity.
 
 ## Operations
 

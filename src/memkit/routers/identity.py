@@ -31,8 +31,10 @@ from ..http import (
     SESSION_COOKIE,
     _memory_summary,
     _wake_worker,
+    client_address,
     get_conn,
     get_principal,
+    open_browser_session,
     require_admin,
 )
 from ..principal import Principal
@@ -84,7 +86,7 @@ def _organization_ids(principal: Principal) -> list[str]:
     ]
 
 
-def _scope_summaries(conn: psycopg.Connection, principal: Principal) -> list[dict[str, Any]]:
+def scope_summaries(conn: psycopg.Connection, principal: Principal) -> list[dict[str, Any]]:
     rows = _visible(conn, principal)
     return [
         {
@@ -113,8 +115,7 @@ def login(
     so the endpoint cannot be used to discover which handles exist.
     """
     limiter: auth.RateLimiter = request.app.state.login_limiter
-    address = request.client.host if request.client else "unknown"
-    keys = (f"handle:{body.handle.casefold()}", f"ip:{address}")
+    keys = (f"handle:{body.handle.casefold()}", f"ip:{client_address(request)}")
     if not limiter.check(*keys):
         raise HTTPException(429, "too many attempts; wait a minute")
     user = users.by_handle(conn, body.handle)
@@ -128,24 +129,9 @@ def login(
     with conn.transaction():
         if auth.needs_rehash(str(user["password_hash"])):
             users.set_password(conn, user_id=str(user["id"]), password=body.password)
-        token = auth.start_session(
-            conn,
-            user_id=str(user["id"]),
-            ttl_days=settings.session_ttl_days,
-            ip=address,
-            user_agent=request.headers.get("user-agent"),
-        )
-    response.set_cookie(
-        SESSION_COOKIE,
-        token,
-        httponly=True,
-        secure=settings.cookie_secure,
-        samesite="lax",
-        max_age=settings.session_ttl_days * 86_400,
-        path="/",
-    )
+        open_browser_session(conn, request, response, settings, user_id=str(user["id"]))
     caller = principal_module.load(conn, str(user["id"]), auth_kind="session")
-    return {"user": principal_module.describe(caller, _scope_summaries(conn, caller))}
+    return {"user": principal_module.describe(caller, scope_summaries(conn, caller))}
 
 
 @router.post("/v1/auth/logout")
@@ -166,7 +152,7 @@ def whoami(
     principal: Principal = Depends(get_principal),
     conn: psycopg.Connection = Depends(get_conn),
 ) -> PrincipalView:
-    return principal_module.describe(principal, _scope_summaries(conn, principal))
+    return principal_module.describe(principal, scope_summaries(conn, principal))
 
 
 @router.post("/v1/auth/password")

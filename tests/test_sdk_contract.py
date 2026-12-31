@@ -62,9 +62,9 @@ def test_openapi_declares_api_key_header() -> None:
     assert scheme == {"type": "apiKey", "in": "header", "name": "X-API-Key"}
 
 
-def test_the_password_door_is_the_only_unauthenticated_v1_write() -> None:
-    """A key is not the only credential any more, so a client has to be able to
-    reach the login endpoint without one -- and nothing else."""
+def test_signing_in_and_joining_are_the_only_unauthenticated_v1_writes() -> None:
+    """Whoever signs in or opens an invitation has no credential yet, so a client
+    has to be able to reach those endpoints without one -- and nothing else."""
     document = _document()
     open_writes = sorted(
         path
@@ -73,7 +73,12 @@ def test_the_password_door_is_the_only_unauthenticated_v1_write() -> None:
         for method, operation in methods.items()
         if method in {"post", "patch", "put", "delete"} and not operation.get("security")
     )
-    assert open_writes == ["/v1/auth/login", "/v1/auth/logout"]
+    assert open_writes == [
+        "/v1/auth/login",
+        "/v1/auth/logout",
+        "/v1/invites/preview",
+        "/v1/invites/register",
+    ]
 
 
 def test_generated_responses_have_named_fields() -> None:

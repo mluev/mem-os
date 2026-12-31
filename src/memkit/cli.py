@@ -31,6 +31,7 @@ from . import (
     dream,
     entities,
     operations,
+    organizations,
     outbox,
     privacy,
     reextract,
@@ -261,23 +262,20 @@ def cmd_organizations_member(args: argparse.Namespace) -> int:
     organization = _organization(conn, args.slug)
     member = _resolve_user(conn, args.user)
     organization_id, user_id = str(organization["id"]), str(member["id"])
-    with transaction(conn):
-        # Serialises two removals, which could otherwise each leave the other.
-        conn.execute("SELECT id FROM entities WHERE id=%s FOR UPDATE", (organization_id,))
-        owners = {
-            str(row["user_id"])
-            for row in entities.members(conn, organization_id)
-            if row["role"] == "owner"
-        }
-        if owners == {user_id} and (args.remove or args.role != "owner"):
-            raise SystemExit("the last owner cannot leave; make somebody else an owner first")
-        if args.remove:
-            if not entities.leave_organization(
-                conn, organization_id=organization_id, user_id=user_id
-            ):
+    try:
+        with transaction(conn):
+            if not args.remove:
+                organizations.set_role(
+                    conn,
+                    organization_id=organization_id,
+                    user_id=user_id,
+                    role=args.role,
+                    add=True,
+                )
+            elif not organizations.remove(conn, organization_id=organization_id, user_id=user_id):
                 raise SystemExit(f"{member['handle']} is not a member")
-        else:
-            entities.set_member(conn, entity_id=organization_id, user_id=user_id, role=args.role)
+    except organizations.LastOwner as exc:
+        raise SystemExit(str(exc)) from exc
     _json(
         {
             "organization": organization["slug"],

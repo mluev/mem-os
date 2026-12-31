@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router"
 import { ArrowLeft, Boxes, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "../api/client";
-import type { Entities as EntityList, Users, EntityCreated, Entity, EntityKind, Me, MemorySummary, EntityProfile } from "../api/types";
+import type { Entities as EntityList, Users, EntityCreated, Entity, EntityKind, MemorySummary, EntityProfile } from "../api/types";
 import {
   Badge,
   Button,
@@ -29,6 +29,7 @@ import {
   TabsTrigger,
   TypeBadge,
 } from "../components/ui";
+import { useSession, useWorkspace } from "../components/session-context";
 import { relativeTime } from "../lib/format";
 
 const CREATABLE: EntityKind[] = ["project", "product", "company", "person", "custom"];
@@ -46,7 +47,7 @@ export function Entities() {
   });
   const [creating, setCreating] = useState(false);
   const groups: Array<[string, EntityKind[]]> = [
-    ["Shared spaces", ["team"]],
+    ["Organization", ["team"]],
     ["Projects and products", ["project", "product", "company", "custom"]],
     ["People", ["user", "person"]],
   ];
@@ -84,7 +85,7 @@ export function Entities() {
                 <Link
                   className="list-row"
                   key={entity.id}
-                  to="/entities/$slug"
+                  from="/w/$workspace" to="/w/$workspace/entities/$slug"
                   params={{ slug: entity.slug }}
                 >
                   <span className="list-primary">
@@ -201,6 +202,7 @@ export function EntityDetail() {
   const { slug } = useParams({ strict: false }) as { slug: string };
   const search = useSearch({ strict: false }) as { tab?: string };
   const navigate = useNavigate();
+  const workspace = useWorkspace();
   const profile = useQuery({
     queryKey: ["entity", slug],
     queryFn: () => api<EntityProfile>(`/v1/entities/${encodeURIComponent(slug)}/profile`),
@@ -209,12 +211,15 @@ export function EntityDetail() {
   if (profile.isLoading) return <Loading />;
   if (profile.error || !profile.data) return <ErrorState error={profile.error} />;
   const { entity, about, in_scope: inScope } = profile.data;
+  // People join the organization on its own screen; a personal project has none.
+  const hasMembers =
+    workspace.kind === "organization" && entity.kind !== "user" && entity.kind !== "team";
 
   return (
     <>
       <div className="page-header">
         <div>
-          <Link to="/entities" className="eyebrow">
+          <Link from="/w/$workspace" to="/w/$workspace/entities" className="eyebrow">
             <ArrowLeft size={11} /> ENTITIES
           </Link>
           <h1>{entity.name}</h1>
@@ -233,7 +238,7 @@ export function EntityDetail() {
           <TabsTrigger value="memory">Memory</TabsTrigger>
           <TabsTrigger value="about">About it ({about.length})</TabsTrigger>
           <TabsTrigger value="names">Names</TabsTrigger>
-          {entity.kind !== "user" ? <TabsTrigger value="members">Members</TabsTrigger> : null}
+          {hasMembers ? <TabsTrigger value="members">Members</TabsTrigger> : null}
         </TabsList>
 
         <TabsContent value="memory">
@@ -256,7 +261,7 @@ export function EntityDetail() {
         <TabsContent value="about">
           <Card>
             <span className="nav-label">
-              What the team has recorded about {entity.name}
+              What is recorded here about {entity.name}
             </span>
             {!about.length ? (
               <EmptyState title="Nothing recorded" body="No facts name this entity as their subject." />
@@ -270,7 +275,7 @@ export function EntityDetail() {
           <Aliases entity={entity} onChanged={() => void profile.refetch()} />
         </TabsContent>
 
-        {entity.kind !== "user" ? (
+        {hasMembers ? (
           <TabsContent value="members">
             <Members entity={entity} onChanged={() => void profile.refetch()} />
           </TabsContent>
@@ -326,8 +331,8 @@ function Aliases({ entity, onChanged }: { entity: Entity; onChanged: () => void 
       <span className="nav-label">Names this entity answers to</span>
       <p>
         An alias is how a name spoken in conversation reaches this entity. It has to be
-        unique across the whole team, because two entities answering to one name means a
-        fact cannot be routed to either.
+        unique in this workspace, because two entities answering to one name means a fact
+        cannot be routed to either.
       </p>
       <div className="chip-row">
         {entity.aliases.map((value) => (
@@ -369,7 +374,8 @@ function Aliases({ entity, onChanged }: { entity: Entity; onChanged: () => void 
 }
 
 function Members({ entity, onChanged }: { entity: Entity; onChanged: () => void }) {
-  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/v1/auth/me") });
+  const me = useSession();
+  const workspace = useWorkspace();
   const people = useQuery({
     queryKey: ["users"],
     queryFn: () => api<Users>("/v1/users"),
@@ -377,8 +383,8 @@ function Members({ entity, onChanged }: { entity: Entity; onChanged: () => void 
   const [handle, setHandle] = useState("");
   const [role, setRole] = useState("member");
   const members = entity.members ?? [];
-  const mine = members.find((member) => member.user_id === me.data?.id);
-  const mayManage = mine?.role === "owner" || me.data?.role === "admin";
+  const mine = members.find((member) => member.user_id === me.id);
+  const mayManage = mine?.role === "owner" || workspace.role === "owner";
 
   const put = useMutation({
     mutationFn: ({ userId, memberRole }: { userId: string; memberRole: string }) =>

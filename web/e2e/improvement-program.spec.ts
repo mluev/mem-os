@@ -105,10 +105,12 @@ test("does not reuse one person's memory cache after another person signs in", a
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await page.getByLabel("Handle", { exact: true }).fill("bob");
   await page.getByLabel("Password", { exact: true }).fill("test-password");
+  const readsAsAlice = reads;
   await page.getByRole("button", { name: "Open dashboard" }).click();
   await expect(page.getByText("bob private memory", { exact: true })).toBeVisible();
   await expect(page.getByText("alice private memory", { exact: true })).not.toBeAttached();
-  expect(reads).toBe(2);
+  // Not an exact count: React mounts twice in development, and reads twice.
+  expect(reads).toBeGreaterThan(readsAsAlice);
 });
 
 test("restores a review item when its revision changed", async ({ page }) => {

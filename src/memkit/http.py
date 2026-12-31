@@ -8,7 +8,7 @@ from collections.abc import Iterator
 from typing import Annotated, Any
 
 import psycopg
-from fastapi import Cookie, Depends, Header, HTTPException, Request
+from fastapi import Cookie, Depends, Header, HTTPException, Request, Response
 from fastapi.security import APIKeyHeader
 
 from . import (
@@ -33,6 +33,38 @@ logger = logging.getLogger(__name__)
 def get_conn(request: Request) -> Iterator[psycopg.Connection]:
     with request.app.state.db.borrow() as conn:
         yield conn
+
+
+def client_address(request: Request) -> str:
+    """Who is calling, for counting attempts. Set from a trusted proxy only."""
+    return request.client.host if request.client else "unknown"
+
+
+def open_browser_session(
+    conn: psycopg.Connection,
+    request: Request,
+    response: Response,
+    settings: Settings,
+    *,
+    user_id: str,
+) -> None:
+    """Sign a browser in with a cookie its pages cannot read."""
+    token = auth.start_session(
+        conn,
+        user_id=user_id,
+        ttl_days=settings.session_ttl_days,
+        ip=client_address(request),
+        user_agent=request.headers.get("user-agent"),
+    )
+    response.set_cookie(
+        SESSION_COOKIE,
+        token,
+        httponly=True,
+        secure=settings.cookie_secure,
+        samesite="lax",
+        max_age=settings.session_ttl_days * 86_400,
+        path="/",
+    )
 
 
 def _memory_id(value: str) -> str:

@@ -41,8 +41,10 @@ export interface MemoryOptions {
   scopes: Scope[];
   /** The subset a write may target. */
   writableScopes: Scope[];
-  /** The caller's own private space: the default for a memory they add. */
+  /** The caller's own private space, where what they save is confirmed. */
   ownScope: Scope | undefined;
+  /** The workspace on screen: the default for a memory they add. */
+  homeScope: Scope | undefined;
   /** Everything a fact can be *about*, including teammates. */
   entities: Entity[];
   kinds: string[];
@@ -70,6 +72,9 @@ export function useMemoryOptions(extraKinds: readonly string[] = []): MemoryOpti
     scopes,
     writableScopes: scopes.filter((scope) => scope.writable),
     ownScope: scopes.find((scope) => scope.id === me.data?.own_entity_id),
+    homeScope: scopes.find(
+      (scope) => scope.id === (me.data?.workspace_id ?? me.data?.own_entity_id),
+    ),
     entities: (entities.data?.items ?? []).filter((entity) => !entity.archived_at),
     kinds: [...new Set([...observed, ...extraKinds].filter(Boolean))].sort((left, right) =>
       left.localeCompare(right),
