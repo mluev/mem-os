@@ -33,9 +33,7 @@ def setup(args, options):
     selected = options.connection or (args.name if args.name in data["connections"] else None)
     previous = config.resolve(selected)
     interactive = sys.stdin.isatty()
-    url = options.url or previous.get("url")
-    if not url and interactive:
-        url = input("Hosted Mem OS URL: ").strip()
+    url = options.url or previous.get("url") or config.DEFAULT_URL
     key = (
         read_value("-" if args.api_key_file == "-" else "@" + args.api_key_file).strip()
         if args.api_key_file

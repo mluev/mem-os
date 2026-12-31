@@ -1,6 +1,6 @@
 ---
 name: mem-os
-description: Memkit long-term memory for any AI agent through the `memos` CLI. Use proactively whenever memory is configured — at the start of work, before decisions that may depend on past preferences, people, projects or agreements, when the user shares something worth keeping, corrects a fact, or asks what is known — and to keep conversations synchronized. The user does not need to mention Memkit.
+description: Memkit long-term memory for any AI agent through the `memos` CLI. Use proactively whenever memory is configured — at the start of work, before decisions that may depend on past preferences, people, projects or agreements, when the user shares something worth keeping, corrects a fact, or asks what is known — and to keep conversations synchronized. Also use it when somebody asks how to log in to, connect to or get access to Memkit, Mem OS or memos. The user does not need to mention Memkit.
 ---
 
 # Memkit
@@ -14,6 +14,30 @@ CLI; never call the service directly.
 Use `--json` for every command, pass JSON input with `--data @file` or
 `--data -` (stdin), and never interpolate user text into a shell command line.
 Never invent credentials, identities, scopes, IDs, facts or sources.
+
+## Getting access
+
+`memos status --json` says whether this machine is connected. If it is, skip
+this section. If not, and the user wants memory, connect it once:
+
+1. **Install the CLI** if `memos` is missing:
+   `uv tool install "git+https://github.com/mluev/mem-os@master#subdirectory=cli"`.
+   If it answers `invalid choice: 'login'`, it is an old version: run the same
+   command with `--force` after `install`.
+2. **Ask for a login**: `memos login --start --json`. The server address is
+   built in, so do not ask for one.
+3. **Give the user the link and the code** it returns. They sign in there with
+   their own password, check that the page shows the same code, and approve it.
+   It expires after ten minutes.
+4. **Collect it**: `memos login --finish --json`. Memory works from here on, and
+   nobody is asked again while it is used at least once every 90 days.
+5. **Add it to the agents** on this machine: `memos agents install --json`.
+
+A person at their own terminal runs `memos login` instead of steps 2 to 4.
+Somebody without an account needs an invitation link from an organization's
+owner first. Never ask for a password or key in the chat, and never approve a
+login yourself. Details, and how to take access away:
+[references/setup-and-operations.md](references/setup-and-operations.md).
 
 ## The routine
 

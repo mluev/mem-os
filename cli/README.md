@@ -6,20 +6,21 @@ backups run on the server.
 
 ## Install and connect
 
-Requires Python 3.11 or newer. From this checkout:
+Requires Python 3.11 or newer and uv:
 
 ```sh
-uv tool install ./cli
-memos login --url https://memory.example.com
+uv tool install "git+https://github.com/mluev/mem-os@master#subdirectory=cli"
+memos login
 memos agents install claude hermes codex
 memos status
 ```
 
-For a built release, install its `memos_cli-*.whl` with `uv tool install` or
-`pipx install`. The CLI depends only on HTTPX and PyYAML, plus their small
+From a checkout use `uv tool install ./cli`. For a built release, install its
+`memos_cli-*.whl` with `uv tool install` or `pipx install`. The CLI depends only on HTTPX and PyYAML, plus their small
 dependencies. It does not install the `memkit` server package.
 
-`memos login` opens your browser, where you check a short code and approve this
+`memos login` connects to `https://memos.nots.bot`; add `--url` for another
+server. It opens your browser, where you check a short code and approve this
 machine. It then saves a key of its own, which lapses after 90 days without use;
 `memos logout` revokes it. Agents use `memos login --start`, pass the link on,
 and collect with `memos login --finish`.

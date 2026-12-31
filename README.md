@@ -3,7 +3,9 @@
 Shared memory for people and their agents. One instance holds a personal workspace for each person, which only they can read, and any number of organizations, whose members share everything in them. A fact about a colleague is attributed to that colleague rather than buried in whoever happened to mention it. It stores source evidence, durable facts, and session profiles. It deliberately does not manage tasks, status, schedules, or workflows.
 
 For agents and everyday use, install the **[lightweight `memos` CLI](cli/README.md)**:
-`uv tool install ./cli`, then `memos login --url https://your-memory-server`.
+`uv tool install "git+https://github.com/mluev/mem-os@master#subdirectory=cli"`, then
+`memos login`. It connects to `https://memos.nots.bot`; for your own server add
+`--url https://your-memory-server`.
 It provides every API operation and automatic Claude/Hermes integration without
 installing Docker, databases, or models on the user's machine. The service setup
 and operator commands below run on the hosted server.
@@ -70,8 +72,8 @@ its memory integration. Claude and Hermes capture conversation evidence;
 Codex and other agents use the portable skill and complete CLI:
 
 ```bash
-uv tool install ./cli
-memos login --url https://your-memory-server
+uv tool install "git+https://github.com/mluev/mem-os@master#subdirectory=cli"
+memos login
 memos agents install claude hermes codex
 ```
 

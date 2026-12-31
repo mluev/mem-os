@@ -166,11 +166,7 @@ def login(args, options, factory):
     connections = config.load()["connections"]
     name = args.name or options.connection or config.selected() or "default"
     saved = connections.get(name, {})
-    url = options.url or saved.get("url") or os.environ.get("MEMOS_URL")
-    if not url and sys.stdin.isatty():
-        url = input("Hosted Mem OS URL: ").strip()
-    if not url:
-        raise ClientError("Say which server: memos login --url https://your-memory-server")
+    url = options.url or saved.get("url") or os.environ.get("MEMOS_URL") or config.DEFAULT_URL
     client = public_client(options, url, saved, factory)
     try:
         pending = begin(client, browser=args.browser)
