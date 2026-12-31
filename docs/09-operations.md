@@ -32,6 +32,12 @@ All of these are off by default, passed through by `docker-compose.yml`, and rep
 | `MEMKIT_MAINTENANCE=daily` | one consolidation pass a day with no actor: expiry, demotion, exact duplicates, telemetry pruning; never a semantic merge |
 | `MEMKIT_RERANK_MODEL`, `MEMKIT_RERANK_REVISION` | the local cross-encoder; pin the revision |
 
+## Network exposure
+
+`docker-compose.yml` publishes the app on the host's loopback only (`127.0.0.1:8077`). Outside traffic goes through the TLS proxy, which reaches the app over the Compose network; clients that used `http://<host>:8077` directly must move to the HTTPS domain or an SSH tunnel.
+
+`MEMKIT_TRUSTED_PROXIES` names the peers whose `X-Forwarded-For` and `X-Forwarded-Proto` are believed. It defaults to loopback, and the Docker image sets loopback plus the private ranges, because a container's proxy connects from a Docker network. Set it to the proxy's address if untrusted machines can reach the app over a private network. Trusting everyone is refused: the login limiter counts per client address.
+
 ## Routine operation
 
 - Backups: `memkit backup create`, `list`, `verify <archive>`, and `prune`. Verification checks the checksum when supplied and fully decodes the archive; a successful isolated restore drill provides stronger evidence. Protected pre-migration backups are not pruned. Schedule backups and off-host copying through your existing operator tooling.
