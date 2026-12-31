@@ -17,11 +17,15 @@ def _get_kwargs(
     *,
     body: UserPatch,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> dict[str, Any]:
     headers: dict[str, Any] = {}
     if not isinstance(x_requested_with, Unset):
         headers["x-requested-with"] = x_requested_with
+
+    if not isinstance(x_memkit_workspace, Unset):
+        headers["x-memkit-workspace"] = x_memkit_workspace
 
     cookies = {}
     if memkit_session is not UNSET:
@@ -79,6 +83,7 @@ def sync_detailed(
     client: AuthenticatedClient,
     body: UserPatch,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> Response[FlexibleOut | HTTPValidationError]:
     """Patch User
@@ -91,6 +96,7 @@ def sync_detailed(
     Args:
         user_id (str):
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
         body (UserPatch):
 
@@ -106,6 +112,7 @@ def sync_detailed(
         user_id=user_id,
         body=body,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     )
 
@@ -122,6 +129,7 @@ def sync(
     client: AuthenticatedClient,
     body: UserPatch,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> FlexibleOut | HTTPValidationError | None:
     """Patch User
@@ -134,6 +142,7 @@ def sync(
     Args:
         user_id (str):
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
         body (UserPatch):
 
@@ -150,6 +159,7 @@ def sync(
         client=client,
         body=body,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     ).parsed
 
@@ -160,6 +170,7 @@ async def asyncio_detailed(
     client: AuthenticatedClient,
     body: UserPatch,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> Response[FlexibleOut | HTTPValidationError]:
     """Patch User
@@ -172,6 +183,7 @@ async def asyncio_detailed(
     Args:
         user_id (str):
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
         body (UserPatch):
 
@@ -187,6 +199,7 @@ async def asyncio_detailed(
         user_id=user_id,
         body=body,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     )
 
@@ -201,6 +214,7 @@ async def asyncio(
     client: AuthenticatedClient,
     body: UserPatch,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> FlexibleOut | HTTPValidationError | None:
     """Patch User
@@ -213,6 +227,7 @@ async def asyncio(
     Args:
         user_id (str):
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
         body (UserPatch):
 
@@ -230,6 +245,7 @@ async def asyncio(
             client=client,
             body=body,
             x_requested_with=x_requested_with,
+            x_memkit_workspace=x_memkit_workspace,
             memkit_session=memkit_session,
         )
     ).parsed

@@ -16,11 +16,15 @@ def _get_kwargs(
     kind: None | str | Unset = UNSET,
     limit: int | Unset = 50,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> dict[str, Any]:
     headers: dict[str, Any] = {}
     if not isinstance(x_requested_with, Unset):
         headers["x-requested-with"] = x_requested_with
+
+    if not isinstance(x_memkit_workspace, Unset):
+        headers["x-memkit-workspace"] = x_memkit_workspace
 
     cookies = {}
     if memkit_session is not UNSET:
@@ -94,15 +98,19 @@ def sync_detailed(
     kind: None | str | Unset = UNSET,
     limit: int | Unset = 50,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> Response[HTTPValidationError | JobsOut]:
     """List Jobs
+
+     The caller's jobs. An administrator also sees that others' ran, not what they said.
 
     Args:
         status (None | str | Unset):
         kind (None | str | Unset):
         limit (int | Unset):  Default: 50.
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
 
     Raises:
@@ -118,6 +126,7 @@ def sync_detailed(
         kind=kind,
         limit=limit,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     )
 
@@ -135,15 +144,19 @@ def sync(
     kind: None | str | Unset = UNSET,
     limit: int | Unset = 50,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> HTTPValidationError | JobsOut | None:
     """List Jobs
+
+     The caller's jobs. An administrator also sees that others' ran, not what they said.
 
     Args:
         status (None | str | Unset):
         kind (None | str | Unset):
         limit (int | Unset):  Default: 50.
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
 
     Raises:
@@ -160,6 +173,7 @@ def sync(
         kind=kind,
         limit=limit,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     ).parsed
 
@@ -171,15 +185,19 @@ async def asyncio_detailed(
     kind: None | str | Unset = UNSET,
     limit: int | Unset = 50,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> Response[HTTPValidationError | JobsOut]:
     """List Jobs
+
+     The caller's jobs. An administrator also sees that others' ran, not what they said.
 
     Args:
         status (None | str | Unset):
         kind (None | str | Unset):
         limit (int | Unset):  Default: 50.
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
 
     Raises:
@@ -195,6 +213,7 @@ async def asyncio_detailed(
         kind=kind,
         limit=limit,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     )
 
@@ -210,15 +229,19 @@ async def asyncio(
     kind: None | str | Unset = UNSET,
     limit: int | Unset = 50,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> HTTPValidationError | JobsOut | None:
     """List Jobs
+
+     The caller's jobs. An administrator also sees that others' ran, not what they said.
 
     Args:
         status (None | str | Unset):
         kind (None | str | Unset):
         limit (int | Unset):  Default: 50.
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
 
     Raises:
@@ -236,6 +259,7 @@ async def asyncio(
             kind=kind,
             limit=limit,
             x_requested_with=x_requested_with,
+            x_memkit_workspace=x_memkit_workspace,
             memkit_session=memkit_session,
         )
     ).parsed

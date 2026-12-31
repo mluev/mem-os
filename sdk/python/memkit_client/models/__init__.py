@@ -182,6 +182,9 @@ from .users_out import UsersOut
 from .validation_error import ValidationError
 from .validation_error_context import ValidationErrorContext
 from .vector_health import VectorHealth
+from .workspace_view import WorkspaceView
+from .workspace_view_kind import WorkspaceViewKind
+from .workspace_view_role import WorkspaceViewRole
 
 from .memory_history_out_memory import MemoryHistoryOutMemory
 from .memory_history_out_predecessors_item import MemoryHistoryOutPredecessorsItem
@@ -381,6 +384,9 @@ __all__ = (
     "ValidationError",
     "ValidationErrorContext",
     "VectorHealth",
+    "WorkspaceView",
+    "WorkspaceViewKind",
+    "WorkspaceViewRole",
     "MemoryHistoryOutMemory",
     "MemoryHistoryOutPredecessorsItem",
     "MemoryHistoryOutRevisionsItem",

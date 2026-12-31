@@ -15,11 +15,15 @@ def _get_kwargs(
     *,
     body: EvidenceBatchIn,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> dict[str, Any]:
     headers: dict[str, Any] = {}
     if not isinstance(x_requested_with, Unset):
         headers["x-requested-with"] = x_requested_with
+
+    if not isinstance(x_memkit_workspace, Unset):
+        headers["x-memkit-workspace"] = x_memkit_workspace
 
     cookies = {}
     if memkit_session is not UNSET:
@@ -74,12 +78,14 @@ def sync_detailed(
     client: AuthenticatedClient,
     body: EvidenceBatchIn,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> Response[BatchOut | HTTPValidationError]:
     """Post Evidence Batch
 
     Args:
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
         body (EvidenceBatchIn):
 
@@ -94,6 +100,7 @@ def sync_detailed(
     kwargs = _get_kwargs(
         body=body,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     )
 
@@ -109,12 +116,14 @@ def sync(
     client: AuthenticatedClient,
     body: EvidenceBatchIn,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> BatchOut | HTTPValidationError | None:
     """Post Evidence Batch
 
     Args:
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
         body (EvidenceBatchIn):
 
@@ -130,6 +139,7 @@ def sync(
         client=client,
         body=body,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     ).parsed
 
@@ -139,12 +149,14 @@ async def asyncio_detailed(
     client: AuthenticatedClient,
     body: EvidenceBatchIn,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> Response[BatchOut | HTTPValidationError]:
     """Post Evidence Batch
 
     Args:
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
         body (EvidenceBatchIn):
 
@@ -159,6 +171,7 @@ async def asyncio_detailed(
     kwargs = _get_kwargs(
         body=body,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     )
 
@@ -172,12 +185,14 @@ async def asyncio(
     client: AuthenticatedClient,
     body: EvidenceBatchIn,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> BatchOut | HTTPValidationError | None:
     """Post Evidence Batch
 
     Args:
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
         body (EvidenceBatchIn):
 
@@ -194,6 +209,7 @@ async def asyncio(
             client=client,
             body=body,
             x_requested_with=x_requested_with,
+            x_memkit_workspace=x_memkit_workspace,
             memkit_session=memkit_session,
         )
     ).parsed

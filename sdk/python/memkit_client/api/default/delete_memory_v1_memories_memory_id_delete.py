@@ -16,11 +16,15 @@ def _get_kwargs(
     *,
     expected_revision: int | None | Unset = UNSET,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> dict[str, Any]:
     headers: dict[str, Any] = {}
     if not isinstance(x_requested_with, Unset):
         headers["x-requested-with"] = x_requested_with
+
+    if not isinstance(x_memkit_workspace, Unset):
+        headers["x-memkit-workspace"] = x_memkit_workspace
 
     cookies = {}
     if memkit_session is not UNSET:
@@ -86,6 +90,7 @@ def sync_detailed(
     client: AuthenticatedClient,
     expected_revision: int | None | Unset = UNSET,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> Response[EntityOut | HTTPValidationError]:
     """Delete Memory
@@ -99,6 +104,7 @@ def sync_detailed(
         memory_id (str):
         expected_revision (int | None | Unset):
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
 
     Raises:
@@ -113,6 +119,7 @@ def sync_detailed(
         memory_id=memory_id,
         expected_revision=expected_revision,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     )
 
@@ -129,6 +136,7 @@ def sync(
     client: AuthenticatedClient,
     expected_revision: int | None | Unset = UNSET,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> EntityOut | HTTPValidationError | None:
     """Delete Memory
@@ -142,6 +150,7 @@ def sync(
         memory_id (str):
         expected_revision (int | None | Unset):
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
 
     Raises:
@@ -157,6 +166,7 @@ def sync(
         client=client,
         expected_revision=expected_revision,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     ).parsed
 
@@ -167,6 +177,7 @@ async def asyncio_detailed(
     client: AuthenticatedClient,
     expected_revision: int | None | Unset = UNSET,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> Response[EntityOut | HTTPValidationError]:
     """Delete Memory
@@ -180,6 +191,7 @@ async def asyncio_detailed(
         memory_id (str):
         expected_revision (int | None | Unset):
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
 
     Raises:
@@ -194,6 +206,7 @@ async def asyncio_detailed(
         memory_id=memory_id,
         expected_revision=expected_revision,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     )
 
@@ -208,6 +221,7 @@ async def asyncio(
     client: AuthenticatedClient,
     expected_revision: int | None | Unset = UNSET,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> EntityOut | HTTPValidationError | None:
     """Delete Memory
@@ -221,6 +235,7 @@ async def asyncio(
         memory_id (str):
         expected_revision (int | None | Unset):
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
 
     Raises:
@@ -237,6 +252,7 @@ async def asyncio(
             client=client,
             expected_revision=expected_revision,
             x_requested_with=x_requested_with,
+            x_memkit_workspace=x_memkit_workspace,
             memkit_session=memkit_session,
         )
     ).parsed

@@ -174,7 +174,7 @@
           "entity": {
             "anyOf": [
               {
-                "maxLength": 128,
+                "maxLength": 256,
                 "minLength": 1,
                 "type": "string"
               },
@@ -346,7 +346,7 @@
           "scope": {
             "anyOf": [
               {
-                "maxLength": 128,
+                "maxLength": 256,
                 "minLength": 1,
                 "type": "string"
               },
@@ -480,8 +480,9 @@
           "slug": {
             "anyOf": [
               {
-                "maxLength": 128,
+                "maxLength": 64,
                 "minLength": 1,
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
                 "type": "string"
               },
               {
@@ -491,7 +492,7 @@
             "title": "Slug"
           },
           "visibility": {
-            "default": "members",
+            "default": "team",
             "enum": [
               "members",
               "team"
@@ -862,6 +863,10 @@
             "title": "Visibility",
             "type": "string"
           },
+          "workspace_id": {
+            "title": "Workspace Id",
+            "type": "string"
+          },
           "writable": {
             "title": "Writable",
             "type": "boolean"
@@ -869,6 +874,7 @@
         },
         "required": [
           "id",
+          "workspace_id",
           "kind",
           "name",
           "slug",
@@ -1145,7 +1151,7 @@
           "scope": {
             "anyOf": [
               {
-                "maxLength": 128,
+                "maxLength": 256,
                 "minLength": 1,
                 "type": "string"
               },
@@ -2084,7 +2090,7 @@
           "scope": {
             "anyOf": [
               {
-                "maxLength": 128,
+                "maxLength": 256,
                 "minLength": 1,
                 "type": "string"
               },
@@ -2108,7 +2114,7 @@
           "subject": {
             "anyOf": [
               {
-                "maxLength": 128,
+                "maxLength": 256,
                 "minLength": 1,
                 "type": "string"
               },
@@ -2309,7 +2315,7 @@
           "scope": {
             "anyOf": [
               {
-                "maxLength": 128,
+                "maxLength": 256,
                 "minLength": 1,
                 "type": "string"
               },
@@ -2322,7 +2328,7 @@
           "subject": {
             "anyOf": [
               {
-                "maxLength": 128,
+                "maxLength": 256,
                 "minLength": 1,
                 "type": "string"
               },
@@ -3192,7 +3198,7 @@
           "scope": {
             "anyOf": [
               {
-                "maxLength": 128,
+                "maxLength": 256,
                 "minLength": 1,
                 "type": "string"
               },
@@ -3803,7 +3809,7 @@
           "scope": {
             "anyOf": [
               {
-                "maxLength": 128,
+                "maxLength": 256,
                 "minLength": 1,
                 "type": "string"
               },
@@ -3918,6 +3924,24 @@
               }
             ],
             "title": "Team Entity Id"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace Id"
+          },
+          "workspaces": {
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceView"
+            },
+            "title": "Workspaces",
+            "type": "array"
           }
         },
         "required": [
@@ -3928,6 +3952,8 @@
           "auth_kind",
           "own_entity_id",
           "team_entity_id",
+          "workspace_id",
+          "workspaces",
           "scopes"
         ],
         "title": "PrincipalView",
@@ -3972,7 +3998,7 @@
           "workspace": {
             "anyOf": [
               {
-                "maxLength": 128,
+                "maxLength": 256,
                 "minLength": 1,
                 "type": "string"
               },
@@ -4859,6 +4885,10 @@
             "title": "Slug",
             "type": "string"
           },
+          "workspace_id": {
+            "title": "Workspace Id",
+            "type": "string"
+          },
           "writable": {
             "title": "Writable",
             "type": "boolean"
@@ -4866,6 +4896,7 @@
         },
         "required": [
           "id",
+          "workspace_id",
           "slug",
           "kind",
           "name",
@@ -5051,7 +5082,7 @@
             "anyOf": [
               {
                 "items": {
-                  "maxLength": 128,
+                  "maxLength": 256,
                   "minLength": 1,
                   "type": "string"
                 },
@@ -5085,7 +5116,7 @@
           "subject": {
             "anyOf": [
               {
-                "maxLength": 128,
+                "maxLength": 256,
                 "minLength": 1,
                 "type": "string"
               },
@@ -6038,6 +6069,49 @@
         ],
         "title": "VectorHealth",
         "type": "object"
+      },
+      "WorkspaceView": {
+        "additionalProperties": true,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "personal",
+              "organization"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "member",
+              "viewer"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "kind",
+          "role"
+        ],
+        "title": "WorkspaceView",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -6111,6 +6185,22 @@
             }
           },
           {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
             "in": "cookie",
             "name": "memkit_session",
             "required": false,
@@ -6159,7 +6249,7 @@
     },
     "/v1/admin/consolidate": {
       "post": {
-        "description": "Consolidate the caller's scopes, or every scope for an administrator.",
+        "description": "Consolidate the caller's scopes.\n\nThe same for an administrator: the plan names memories, and the daily pass\nalready covers the whole instance.",
         "operationId": "start_consolidation_v1_admin_consolidate_post",
         "parameters": [
           {
@@ -6176,6 +6266,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {
@@ -6256,6 +6362,22 @@
             }
           },
           {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
             "in": "cookie",
             "name": "memkit_session",
             "required": false,
@@ -6304,6 +6426,7 @@
     },
     "/v1/admin/judge-runs": {
       "get": {
+        "description": "The caller's model calls. An administrator also sees what others' cost.",
         "operationId": "list_judge_runs_v1_admin_judge_runs_get",
         "parameters": [
           {
@@ -6332,6 +6455,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {
@@ -6411,6 +6550,22 @@
             }
           },
           {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
             "in": "cookie",
             "name": "memkit_session",
             "required": false,
@@ -6479,6 +6634,22 @@
             }
           },
           {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
             "in": "cookie",
             "name": "memkit_session",
             "required": false,
@@ -6544,6 +6715,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {
@@ -6631,6 +6818,22 @@
             }
           },
           {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
             "in": "cookie",
             "name": "memkit_session",
             "required": false,
@@ -6679,7 +6882,7 @@
     },
     "/v1/admin/sessions": {
       "get": {
-        "description": "Conversations, with what each one produced.\n\nAdministrators see the instance; everyone else sees their own, because a\ntranscript is the rawest thing the system holds.",
+        "description": "Conversations, with what each one produced.\n\nThe caller's own, and those held in a scope they share. The administrator\nrole adds nothing: a transcript is the rawest thing the system holds.",
         "operationId": "list_sessions_v1_admin_sessions_get",
         "parameters": [
           {
@@ -6719,6 +6922,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {
@@ -6796,6 +7015,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {
@@ -6898,6 +7133,22 @@
             }
           },
           {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
             "in": "cookie",
             "name": "memkit_session",
             "required": false,
@@ -6974,6 +7225,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {
@@ -7066,6 +7333,22 @@
             }
           },
           {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
             "in": "cookie",
             "name": "memkit_session",
             "required": false,
@@ -7146,6 +7429,22 @@
             }
           },
           {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
             "in": "cookie",
             "name": "memkit_session",
             "required": false,
@@ -7222,6 +7521,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {
@@ -7305,6 +7620,22 @@
             }
           },
           {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
             "in": "cookie",
             "name": "memkit_session",
             "required": false,
@@ -7385,6 +7716,22 @@
             }
           },
           {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
             "in": "cookie",
             "name": "memkit_session",
             "required": false,
@@ -7452,6 +7799,22 @@
             }
           },
           {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
             "in": "cookie",
             "name": "memkit_session",
             "required": false,
@@ -7498,7 +7861,7 @@
         "summary": "List Api Keys"
       },
       "post": {
-        "description": "Mint a key. The secret is returned once and never stored in the clear.",
+        "description": "Mint a key. The secret is returned once and never stored in the clear.\n\nOnly ever for the caller. A key opens everything its person can reach, so\nan administrator who could mint one for somebody else could read them.",
         "operationId": "create_api_key_v1_api_keys_post",
         "parameters": [
           {
@@ -7515,6 +7878,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {
@@ -7604,6 +7983,22 @@
             }
           },
           {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
             "in": "cookie",
             "name": "memkit_session",
             "required": false,
@@ -7678,6 +8073,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {
@@ -7843,6 +8254,22 @@
             }
           },
           {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
             "in": "cookie",
             "name": "memkit_session",
             "required": false,
@@ -7908,6 +8335,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {
@@ -7986,6 +8429,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {
@@ -8082,6 +8541,22 @@
             }
           },
           {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
             "in": "cookie",
             "name": "memkit_session",
             "required": false,
@@ -8128,6 +8603,7 @@
         "summary": "List Entities"
       },
       "post": {
+        "description": "Create something to remember about, in the selected workspace.\n\nWith none selected it is personal, like any other unaddressed write.",
         "operationId": "create_entity_v1_entities_post",
         "parameters": [
           {
@@ -8144,6 +8620,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {
@@ -8222,6 +8714,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {
@@ -8311,6 +8819,22 @@
             }
           },
           {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
             "in": "cookie",
             "name": "memkit_session",
             "required": false,
@@ -8382,6 +8906,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {
@@ -8468,6 +9008,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {
@@ -8566,6 +9122,22 @@
             }
           },
           {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
             "in": "cookie",
             "name": "memkit_session",
             "required": false,
@@ -8640,6 +9212,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {
@@ -8728,6 +9316,22 @@
             }
           },
           {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
             "in": "cookie",
             "name": "memkit_session",
             "required": false,
@@ -8774,6 +9378,7 @@
         "summary": "Delete Member"
       },
       "put": {
+        "description": "List somebody on an entity, from the organization it belongs to.\n\nNobody can be let into one project from outside: membership of the\norganization comes first, and a personal project has no members.",
         "operationId": "put_member_v1_entities__slug__members__user_id__put",
         "parameters": [
           {
@@ -8808,6 +9413,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {
@@ -8910,6 +9531,22 @@
             }
           },
           {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
             "in": "cookie",
             "name": "memkit_session",
             "required": false,
@@ -8974,6 +9611,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {
@@ -9051,6 +9704,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {
@@ -9132,6 +9801,22 @@
             }
           },
           {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
             "in": "cookie",
             "name": "memkit_session",
             "required": false,
@@ -9180,6 +9865,7 @@
     },
     "/v1/jobs": {
       "get": {
+        "description": "The caller's jobs. An administrator also sees that others' ran, not what they said.",
         "operationId": "list_jobs_v1_jobs_get",
         "parameters": [
           {
@@ -9240,6 +9926,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {
@@ -9319,6 +10021,22 @@
             }
           },
           {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
             "in": "cookie",
             "name": "memkit_session",
             "required": false,
@@ -9392,6 +10110,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {
@@ -9469,6 +10203,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {
@@ -9758,6 +10508,22 @@
             }
           },
           {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
             "in": "cookie",
             "name": "memkit_session",
             "required": false,
@@ -9821,6 +10587,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {
@@ -9902,6 +10684,22 @@
             }
           },
           {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
             "in": "cookie",
             "name": "memkit_session",
             "required": false,
@@ -9976,6 +10774,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {
@@ -10083,6 +10897,22 @@
             }
           },
           {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
             "in": "cookie",
             "name": "memkit_session",
             "required": false,
@@ -10158,6 +10988,22 @@
             }
           },
           {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
             "in": "cookie",
             "name": "memkit_session",
             "required": false,
@@ -10229,6 +11075,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {
@@ -10315,6 +11177,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {
@@ -10411,6 +11289,22 @@
             }
           },
           {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
             "in": "cookie",
             "name": "memkit_session",
             "required": false,
@@ -10485,6 +11379,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {
@@ -10571,6 +11481,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {
@@ -10673,6 +11599,22 @@
             }
           },
           {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
             "in": "cookie",
             "name": "memkit_session",
             "required": false,
@@ -10735,6 +11677,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {
@@ -10816,6 +11774,22 @@
             }
           },
           {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
             "in": "cookie",
             "name": "memkit_session",
             "required": false,
@@ -10890,6 +11864,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {
@@ -10982,6 +11972,22 @@
             }
           },
           {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
             "in": "cookie",
             "name": "memkit_session",
             "required": false,
@@ -11055,6 +12061,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {
@@ -11175,6 +12197,22 @@
             }
           },
           {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
             "in": "cookie",
             "name": "memkit_session",
             "required": false,
@@ -11251,6 +12289,22 @@
             }
           },
           {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
             "in": "cookie",
             "name": "memkit_session",
             "required": false,
@@ -11299,7 +12353,7 @@
     },
     "/v1/users": {
       "get": {
-        "description": "Everyone on the team.\n\nNot admin-only: a team memory system is unusable if you cannot see who your\nteammates are, and a fact can name any of them as its subject. Only\nidentity is exposed here, never credentials.",
+        "description": "The people the caller shares an organization with.\n\nNot admin-only: shared memory is unusable if you cannot see who your\ncolleagues are, and a fact can name any of them as its subject. Strangers on\nthe same instance are not listed. Email and key activity are for the person\nthemselves and for the administrator, who manages accounts and so sees\nevery one of them unless a workspace is selected.",
         "operationId": "list_users_v1_users_get",
         "parameters": [
           {
@@ -11316,6 +12370,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {
@@ -11381,6 +12451,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {
@@ -11471,6 +12557,22 @@
             }
           },
           {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
             "in": "cookie",
             "name": "memkit_session",
             "required": false,
@@ -11529,7 +12631,7 @@
     },
     "/v1/users/{user_id}/erase": {
       "post": {
-        "description": "Erase one user's private data.\n\nA user may erase themselves; only an administrator may erase somebody else.\nMemories they authored in shared scopes are the team's record and are not\nremoved -- the job refuses rather than deleting them, and says how many.",
+        "description": "Erase one user's private data.\n\nA user may erase themselves; only an administrator may erase somebody else.\nMemories they authored in shared scopes are the organization's record and\nare not removed -- the job refuses rather than deleting them, and says how\nmany. It also refuses to leave an organization's other members without an\nowner.",
         "operationId": "erase_user_data_v1_users__user_id__erase_post",
         "parameters": [
           {
@@ -11555,6 +12657,22 @@
                 }
               ],
               "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
             }
           },
           {

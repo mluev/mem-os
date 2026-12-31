@@ -66,7 +66,10 @@ export interface paths {
         put?: never;
         /**
          * Start Consolidation
-         * @description Consolidate the caller's scopes, or every scope for an administrator.
+         * @description Consolidate the caller's scopes.
+         *
+         *     The same for an administrator: the plan names memories, and the daily pass
+         *     already covers the whole instance.
          */
         post: operations["start_consolidation_v1_admin_consolidate_post"];
         delete?: never;
@@ -99,7 +102,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Judge Runs */
+        /**
+         * List Judge Runs
+         * @description The caller's model calls. An administrator also sees what others' cost.
+         */
         get: operations["list_judge_runs_v1_admin_judge_runs_get"];
         put?: never;
         post?: never;
@@ -194,8 +200,8 @@ export interface paths {
          * List Sessions
          * @description Conversations, with what each one produced.
          *
-         *     Administrators see the instance; everyone else sees their own, because a
-         *     transcript is the rawest thing the system holds.
+         *     The caller's own, and those held in a scope they share. The administrator
+         *     role adds nothing: a transcript is the rawest thing the system holds.
          */
         get: operations["list_sessions_v1_admin_sessions_get"];
         put?: never;
@@ -370,6 +376,9 @@ export interface paths {
         /**
          * Create Api Key
          * @description Mint a key. The secret is returned once and never stored in the clear.
+         *
+         *     Only ever for the caller. A key opens everything its person can reach, so
+         *     an administrator who could mint one for somebody else could read them.
          */
         post: operations["create_api_key_v1_api_keys_post"];
         delete?: never;
@@ -534,7 +543,12 @@ export interface paths {
         /** List Entities */
         get: operations["list_entities_v1_entities_get"];
         put?: never;
-        /** Create Entity */
+        /**
+         * Create Entity
+         * @description Create something to remember about, in the selected workspace.
+         *
+         *     With none selected it is personal, like any other unaddressed write.
+         */
         post: operations["create_entity_v1_entities_post"];
         delete?: never;
         options?: never;
@@ -648,7 +662,13 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Put Member */
+        /**
+         * Put Member
+         * @description List somebody on an entity, from the organization it belongs to.
+         *
+         *     Nobody can be let into one project from outside: membership of the
+         *     organization comes first, and a personal project has no members.
+         */
         put: operations["put_member_v1_entities__slug__members__user_id__put"];
         post?: never;
         /** Delete Member */
@@ -743,7 +763,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Jobs */
+        /**
+         * List Jobs
+         * @description The caller's jobs. An administrator also sees that others' ran, not what they said.
+         */
         get: operations["list_jobs_v1_jobs_get"];
         put?: never;
         post?: never;
@@ -1125,11 +1148,13 @@ export interface paths {
         };
         /**
          * List Users
-         * @description Everyone on the team.
+         * @description The people the caller shares an organization with.
          *
-         *     Not admin-only: a team memory system is unusable if you cannot see who your
-         *     teammates are, and a fact can name any of them as its subject. Only
-         *     identity is exposed here, never credentials.
+         *     Not admin-only: shared memory is unusable if you cannot see who your
+         *     colleagues are, and a fact can name any of them as its subject. Strangers on
+         *     the same instance are not listed. Email and key activity are for the person
+         *     themselves and for the administrator, who manages accounts and so sees
+         *     every one of them unless a workspace is selected.
          */
         get: operations["list_users_v1_users_get"];
         put?: never;
@@ -1178,8 +1203,10 @@ export interface paths {
          * @description Erase one user's private data.
          *
          *     A user may erase themselves; only an administrator may erase somebody else.
-         *     Memories they authored in shared scopes are the team's record and are not
-         *     removed -- the job refuses rather than deleting them, and says how many.
+         *     Memories they authored in shared scopes are the organization's record and
+         *     are not removed -- the job refuses rather than deleting them, and says how
+         *     many. It also refuses to leave an organization's other members without an
+         *     owner.
          */
         post: operations["erase_user_data_v1_users__user_id__erase_post"];
         delete?: never;
@@ -1376,7 +1403,7 @@ export interface components {
             slug?: string | null;
             /**
              * Visibility
-             * @default members
+             * @default team
              * @enum {string}
              */
             visibility: "members" | "team";
@@ -1503,6 +1530,8 @@ export interface components {
              * @enum {string}
              */
             visibility: "members" | "team";
+            /** Workspace Id */
+            workspace_id: string;
             /** Writable */
             writable: boolean;
         } & {
@@ -2491,6 +2520,10 @@ export interface components {
             scopes: components["schemas"]["ScopeView"][];
             /** Team Entity Id */
             team_entity_id: string | null;
+            /** Workspace Id */
+            workspace_id: string | null;
+            /** Workspaces */
+            workspaces: components["schemas"]["WorkspaceView"][];
         } & {
             [key: string]: unknown;
         };
@@ -2812,6 +2845,8 @@ export interface components {
             name: string;
             /** Slug */
             slug: string;
+            /** Workspace Id */
+            workspace_id: string;
             /** Writable */
             writable: boolean;
         } & {
@@ -3200,6 +3235,27 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** WorkspaceView */
+        WorkspaceView: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "personal" | "organization";
+            /** Name */
+            name: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "owner" | "member" | "viewer";
+            /** Slug */
+            slug: string;
+        } & {
+            [key: string]: unknown;
+        };
     };
     responses: never;
     parameters: never;
@@ -3254,6 +3310,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -3287,6 +3344,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -3324,6 +3382,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -3359,6 +3418,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -3392,6 +3452,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 run_id: number;
@@ -3427,6 +3488,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -3460,6 +3522,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -3497,6 +3560,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -3533,6 +3597,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -3566,6 +3631,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 session_id: string;
@@ -3604,6 +3670,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 session_id: string;
@@ -3641,6 +3708,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -3677,6 +3745,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -3712,6 +3781,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -3747,6 +3817,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -3782,6 +3853,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -3817,6 +3889,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -3850,6 +3923,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -3883,6 +3957,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -3920,6 +3995,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 key_id: string;
@@ -3955,6 +4031,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 item_id: string;
@@ -4058,6 +4135,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -4091,6 +4169,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -4128,6 +4207,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -4167,6 +4247,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -4200,6 +4281,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -4237,6 +4319,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -4274,6 +4357,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 slug: string;
@@ -4309,6 +4393,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 slug: string;
@@ -4348,6 +4433,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 slug: string;
@@ -4387,6 +4473,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 slug: string;
@@ -4423,6 +4510,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 slug: string;
@@ -4458,6 +4546,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 slug: string;
@@ -4498,6 +4587,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 slug: string;
@@ -4536,6 +4626,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 slug: string;
@@ -4571,6 +4662,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -4608,6 +4700,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -4645,6 +4738,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -4682,6 +4776,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -4715,6 +4810,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 job_id: string;
@@ -4750,6 +4846,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 job_id: string;
@@ -4785,6 +4882,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 job_id: string;
@@ -4836,6 +4934,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -4869,6 +4968,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -4906,6 +5006,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -4943,6 +5044,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -4980,6 +5082,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 memory_id: string;
@@ -5017,6 +5120,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 memory_id: string;
@@ -5052,6 +5156,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 memory_id: string;
@@ -5091,6 +5196,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 memory_id: string;
@@ -5128,6 +5234,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 memory_id: string;
@@ -5163,6 +5270,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 memory_id: string;
@@ -5202,6 +5310,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 memory_id: string;
@@ -5240,6 +5349,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -5273,6 +5383,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -5310,6 +5421,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -5347,6 +5459,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -5386,6 +5499,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -5419,6 +5533,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 retrieval_id: string;
@@ -5462,6 +5577,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -5495,6 +5611,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 session_id: string;
@@ -5530,6 +5647,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -5563,6 +5681,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -5600,6 +5719,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 user_id: string;
@@ -5639,6 +5759,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 user_id: string;

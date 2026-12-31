@@ -15,11 +15,15 @@ def _get_kwargs(
     *,
     body: ConsolidateIn,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> dict[str, Any]:
     headers: dict[str, Any] = {}
     if not isinstance(x_requested_with, Unset):
         headers["x-requested-with"] = x_requested_with
+
+    if not isinstance(x_memkit_workspace, Unset):
+        headers["x-memkit-workspace"] = x_memkit_workspace
 
     cookies = {}
     if memkit_session is not UNSET:
@@ -74,14 +78,19 @@ def sync_detailed(
     client: AuthenticatedClient,
     body: ConsolidateIn,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> Response[HTTPValidationError | JobQueuedOut]:
     """Start Consolidation
 
-     Consolidate the caller's scopes, or every scope for an administrator.
+     Consolidate the caller's scopes.
+
+    The same for an administrator: the plan names memories, and the daily pass
+    already covers the whole instance.
 
     Args:
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
         body (ConsolidateIn):
 
@@ -96,6 +105,7 @@ def sync_detailed(
     kwargs = _get_kwargs(
         body=body,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     )
 
@@ -111,14 +121,19 @@ def sync(
     client: AuthenticatedClient,
     body: ConsolidateIn,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> HTTPValidationError | JobQueuedOut | None:
     """Start Consolidation
 
-     Consolidate the caller's scopes, or every scope for an administrator.
+     Consolidate the caller's scopes.
+
+    The same for an administrator: the plan names memories, and the daily pass
+    already covers the whole instance.
 
     Args:
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
         body (ConsolidateIn):
 
@@ -134,6 +149,7 @@ def sync(
         client=client,
         body=body,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     ).parsed
 
@@ -143,14 +159,19 @@ async def asyncio_detailed(
     client: AuthenticatedClient,
     body: ConsolidateIn,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> Response[HTTPValidationError | JobQueuedOut]:
     """Start Consolidation
 
-     Consolidate the caller's scopes, or every scope for an administrator.
+     Consolidate the caller's scopes.
+
+    The same for an administrator: the plan names memories, and the daily pass
+    already covers the whole instance.
 
     Args:
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
         body (ConsolidateIn):
 
@@ -165,6 +186,7 @@ async def asyncio_detailed(
     kwargs = _get_kwargs(
         body=body,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     )
 
@@ -178,14 +200,19 @@ async def asyncio(
     client: AuthenticatedClient,
     body: ConsolidateIn,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> HTTPValidationError | JobQueuedOut | None:
     """Start Consolidation
 
-     Consolidate the caller's scopes, or every scope for an administrator.
+     Consolidate the caller's scopes.
+
+    The same for an administrator: the plan names memories, and the daily pass
+    already covers the whole instance.
 
     Args:
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
         body (ConsolidateIn):
 
@@ -202,6 +229,7 @@ async def asyncio(
             client=client,
             body=body,
             x_requested_with=x_requested_with,
+            x_memkit_workspace=x_memkit_workspace,
             memkit_session=memkit_session,
         )
     ).parsed

@@ -17,11 +17,15 @@ def _get_kwargs(
     limit: int | Unset = 200,
     offset: int | Unset = 0,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> dict[str, Any]:
     headers: dict[str, Any] = {}
     if not isinstance(x_requested_with, Unset):
         headers["x-requested-with"] = x_requested_with
+
+    if not isinstance(x_memkit_workspace, Unset):
+        headers["x-memkit-workspace"] = x_memkit_workspace
 
     cookies = {}
     if memkit_session is not UNSET:
@@ -85,6 +89,7 @@ def sync_detailed(
     limit: int | Unset = 200,
     offset: int | Unset = 0,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> Response[HTTPValidationError | SessionMessagesOut]:
     """List Session Messages
@@ -94,6 +99,7 @@ def sync_detailed(
         limit (int | Unset):  Default: 200.
         offset (int | Unset):  Default: 0.
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
 
     Raises:
@@ -109,6 +115,7 @@ def sync_detailed(
         limit=limit,
         offset=offset,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     )
 
@@ -126,6 +133,7 @@ def sync(
     limit: int | Unset = 200,
     offset: int | Unset = 0,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> HTTPValidationError | SessionMessagesOut | None:
     """List Session Messages
@@ -135,6 +143,7 @@ def sync(
         limit (int | Unset):  Default: 200.
         offset (int | Unset):  Default: 0.
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
 
     Raises:
@@ -151,6 +160,7 @@ def sync(
         limit=limit,
         offset=offset,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     ).parsed
 
@@ -162,6 +172,7 @@ async def asyncio_detailed(
     limit: int | Unset = 200,
     offset: int | Unset = 0,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> Response[HTTPValidationError | SessionMessagesOut]:
     """List Session Messages
@@ -171,6 +182,7 @@ async def asyncio_detailed(
         limit (int | Unset):  Default: 200.
         offset (int | Unset):  Default: 0.
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
 
     Raises:
@@ -186,6 +198,7 @@ async def asyncio_detailed(
         limit=limit,
         offset=offset,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     )
 
@@ -201,6 +214,7 @@ async def asyncio(
     limit: int | Unset = 200,
     offset: int | Unset = 0,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> HTTPValidationError | SessionMessagesOut | None:
     """List Session Messages
@@ -210,6 +224,7 @@ async def asyncio(
         limit (int | Unset):  Default: 200.
         offset (int | Unset):  Default: 0.
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
 
     Raises:
@@ -227,6 +242,7 @@ async def asyncio(
             limit=limit,
             offset=offset,
             x_requested_with=x_requested_with,
+            x_memkit_workspace=x_memkit_workspace,
             memkit_session=memkit_session,
         )
     ).parsed

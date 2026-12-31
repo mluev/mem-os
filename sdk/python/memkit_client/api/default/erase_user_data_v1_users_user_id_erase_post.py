@@ -17,11 +17,15 @@ def _get_kwargs(
     *,
     body: EraseIn,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> dict[str, Any]:
     headers: dict[str, Any] = {}
     if not isinstance(x_requested_with, Unset):
         headers["x-requested-with"] = x_requested_with
+
+    if not isinstance(x_memkit_workspace, Unset):
+        headers["x-memkit-workspace"] = x_memkit_workspace
 
     cookies = {}
     if memkit_session is not UNSET:
@@ -79,6 +83,7 @@ def sync_detailed(
     client: AuthenticatedClient,
     body: EraseIn,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> Response[HTTPValidationError | JobQueuedOut]:
     """Erase User Data
@@ -86,12 +91,15 @@ def sync_detailed(
      Erase one user's private data.
 
     A user may erase themselves; only an administrator may erase somebody else.
-    Memories they authored in shared scopes are the team's record and are not
-    removed -- the job refuses rather than deleting them, and says how many.
+    Memories they authored in shared scopes are the organization's record and
+    are not removed -- the job refuses rather than deleting them, and says how
+    many. It also refuses to leave an organization's other members without an
+    owner.
 
     Args:
         user_id (str):
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
         body (EraseIn):
 
@@ -107,6 +115,7 @@ def sync_detailed(
         user_id=user_id,
         body=body,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     )
 
@@ -123,6 +132,7 @@ def sync(
     client: AuthenticatedClient,
     body: EraseIn,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> HTTPValidationError | JobQueuedOut | None:
     """Erase User Data
@@ -130,12 +140,15 @@ def sync(
      Erase one user's private data.
 
     A user may erase themselves; only an administrator may erase somebody else.
-    Memories they authored in shared scopes are the team's record and are not
-    removed -- the job refuses rather than deleting them, and says how many.
+    Memories they authored in shared scopes are the organization's record and
+    are not removed -- the job refuses rather than deleting them, and says how
+    many. It also refuses to leave an organization's other members without an
+    owner.
 
     Args:
         user_id (str):
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
         body (EraseIn):
 
@@ -152,6 +165,7 @@ def sync(
         client=client,
         body=body,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     ).parsed
 
@@ -162,6 +176,7 @@ async def asyncio_detailed(
     client: AuthenticatedClient,
     body: EraseIn,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> Response[HTTPValidationError | JobQueuedOut]:
     """Erase User Data
@@ -169,12 +184,15 @@ async def asyncio_detailed(
      Erase one user's private data.
 
     A user may erase themselves; only an administrator may erase somebody else.
-    Memories they authored in shared scopes are the team's record and are not
-    removed -- the job refuses rather than deleting them, and says how many.
+    Memories they authored in shared scopes are the organization's record and
+    are not removed -- the job refuses rather than deleting them, and says how
+    many. It also refuses to leave an organization's other members without an
+    owner.
 
     Args:
         user_id (str):
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
         body (EraseIn):
 
@@ -190,6 +208,7 @@ async def asyncio_detailed(
         user_id=user_id,
         body=body,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     )
 
@@ -204,6 +223,7 @@ async def asyncio(
     client: AuthenticatedClient,
     body: EraseIn,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> HTTPValidationError | JobQueuedOut | None:
     """Erase User Data
@@ -211,12 +231,15 @@ async def asyncio(
      Erase one user's private data.
 
     A user may erase themselves; only an administrator may erase somebody else.
-    Memories they authored in shared scopes are the team's record and are not
-    removed -- the job refuses rather than deleting them, and says how many.
+    Memories they authored in shared scopes are the organization's record and
+    are not removed -- the job refuses rather than deleting them, and says how
+    many. It also refuses to leave an organization's other members without an
+    owner.
 
     Args:
         user_id (str):
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
         body (EraseIn):
 
@@ -234,6 +257,7 @@ async def asyncio(
             client=client,
             body=body,
             x_requested_with=x_requested_with,
+            x_memkit_workspace=x_memkit_workspace,
             memkit_session=memkit_session,
         )
     ).parsed

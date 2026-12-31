@@ -19,6 +19,7 @@ class ScopeView:
         kind (ScopeViewKind):
         name (str):
         slug (str):
+        workspace_id (str):
         writable (bool):
     """
 
@@ -26,6 +27,7 @@ class ScopeView:
     kind: ScopeViewKind
     name: str
     slug: str
+    workspace_id: str
     writable: bool
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
@@ -38,6 +40,8 @@ class ScopeView:
 
         slug = self.slug
 
+        workspace_id = self.workspace_id
+
         writable = self.writable
 
         field_dict: dict[str, Any] = {}
@@ -48,6 +52,7 @@ class ScopeView:
                 "kind": kind,
                 "name": name,
                 "slug": slug,
+                "workspace_id": workspace_id,
                 "writable": writable,
             }
         )
@@ -65,6 +70,8 @@ class ScopeView:
 
         slug = d.pop("slug")
 
+        workspace_id = d.pop("workspace_id")
+
         writable = d.pop("writable")
 
         scope_view = cls(
@@ -72,6 +79,7 @@ class ScopeView:
             kind=kind,
             name=name,
             slug=slug,
+            workspace_id=workspace_id,
             writable=writable,
         )
 
