@@ -9,10 +9,26 @@
  * being usable with a screen reader.
  */
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { Check, ChevronDown } from "lucide-react";
 import type { ReviewStatus } from "../api/types";
 import type { Option } from "./MemoryOptions";
-import { Badge, Select, SelectContent, SelectItem, SelectTrigger, Slider } from "./ui";
+import {
+  Badge,
+  Command,
+  CommandEmpty,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  Slider,
+} from "./ui";
 
 /** Radix refuses an item with an empty value, so "unset" needs a sentinel. */
 const ANY = " any";
@@ -106,11 +122,16 @@ export function Field({
   );
 }
 
+/** Below this many a list is quicker to read than to search. */
+const SEARCHABLE = 8;
+
 /**
- * A filter select that keeps its own name visible. The trigger reads "Kind"
- * while nothing is chosen and "Kind: preference" afterwards, so the filter bar
- * stays readable at a glance and the control keeps an accessible name either
- * way.
+ * A filter that keeps its own name visible. The trigger reads "Kind" while
+ * nothing is chosen and "Kind: preference" afterwards, so the filter bar stays
+ * readable at a glance and the control keeps an accessible name either way.
+ *
+ * A long list can be typed into. A value the list does not have, from a link or
+ * before the list has loaded, is shown as it is rather than as no filter.
  */
 export function FilterSelect({
   label,
@@ -125,28 +146,55 @@ export function FilterSelect({
   anyLabel?: string;
   onChange: (next: string) => void;
 }) {
-  const selected = options.find((option) => option.value === value);
+  const [open, setOpen] = useState(false);
+  const chosen = value ? (options.find((option) => option.value === value)?.label ?? value) : null;
+  function choose(next: string) {
+    setOpen(false);
+    if (next !== (value ?? "")) onChange(next);
+  }
   return (
-    <Select value={value || ANY} onValueChange={(next) => accept(next, options, onChange)}>
-      <SelectTrigger
-        className="filter-select"
-        aria-label={selected ? `${label}: ${selected.label}` : label}
-        style={selected ? { color: "var(--ink)" } : undefined}
-      >
-        <span>
-          {label}
-          {selected ? <strong style={{ fontWeight: 600 }}>: {selected.label}</strong> : null}
-        </span>
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={ANY}>{anyLabel}</SelectItem>
-        {options.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className="filter-select filter-trigger"
+          aria-haspopup="listbox"
+          aria-label={chosen ? `${label}: ${chosen}` : label}
+          style={chosen ? { color: "var(--ink)" } : undefined}
+        >
+          <span>
+            {label}
+            {chosen ? <strong style={{ fontWeight: 600 }}>: {chosen}</strong> : null}
+          </span>
+          <ChevronDown size={14} />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="filter-popover" aria-label={label}>
+        <Command label={label} defaultValue={value ?? ANY}>
+          {options.length > SEARCHABLE ? (
+            <CommandInput autoFocus placeholder={`Find ${label.toLowerCase()}…`} />
+          ) : null}
+          <CommandList tabIndex={options.length > SEARCHABLE ? undefined : 0} autoFocus>
+            <CommandEmpty>Nothing by that name.</CommandEmpty>
+            <CommandItem value={ANY} keywords={[anyLabel]} onSelect={() => choose("")}>
+              {anyLabel}
+              {value ? null : <Check size={14} />}
+            </CommandItem>
+            {options.map((option) => (
+              <CommandItem
+                key={option.value}
+                value={option.value}
+                keywords={[option.label]}
+                onSelect={() => choose(option.value)}
+              >
+                {option.label}
+                {option.value === value ? <Check size={14} /> : null}
+              </CommandItem>
+            ))}
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
   );
 }
 

@@ -86,7 +86,8 @@ def sync_detailed(
      Mint a key. The secret is returned once and never stored in the clear.
 
     Only ever for the caller. A key opens everything its person can reach, so
-    an administrator who could mint one for somebody else could read them.
+    an administrator who could mint one for somebody else could read them. And
+    only from a signed-in browser, so a leaked key cannot replace itself.
 
     Args:
         x_requested_with (None | str | Unset):
@@ -129,7 +130,8 @@ def sync(
      Mint a key. The secret is returned once and never stored in the clear.
 
     Only ever for the caller. A key opens everything its person can reach, so
-    an administrator who could mint one for somebody else could read them.
+    an administrator who could mint one for somebody else could read them. And
+    only from a signed-in browser, so a leaked key cannot replace itself.
 
     Args:
         x_requested_with (None | str | Unset):
@@ -167,7 +169,8 @@ async def asyncio_detailed(
      Mint a key. The secret is returned once and never stored in the clear.
 
     Only ever for the caller. A key opens everything its person can reach, so
-    an administrator who could mint one for somebody else could read them.
+    an administrator who could mint one for somebody else could read them. And
+    only from a signed-in browser, so a leaked key cannot replace itself.
 
     Args:
         x_requested_with (None | str | Unset):
@@ -208,7 +211,8 @@ async def asyncio(
      Mint a key. The secret is returned once and never stored in the clear.
 
     Only ever for the caller. A key opens everything its person can reach, so
-    an administrator who could mint one for somebody else could read them.
+    an administrator who could mint one for somebody else could read them. And
+    only from a signed-in browser, so a leaked key cannot replace itself.
 
     Args:
         x_requested_with (None | str | Unset):

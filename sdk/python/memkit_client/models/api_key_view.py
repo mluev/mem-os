@@ -14,7 +14,9 @@ class ApiKeyView:
     """
     Attributes:
         created_at (None | str):
+        expires_at (None | str):
         id (str):
+        idle_days (int | None):
         key_prefix (str):
         last_used_at (None | str):
         name (str):
@@ -22,7 +24,9 @@ class ApiKeyView:
     """
 
     created_at: None | str
+    expires_at: None | str
     id: str
+    idle_days: int | None
     key_prefix: str
     last_used_at: None | str
     name: str
@@ -33,7 +37,13 @@ class ApiKeyView:
         created_at: None | str
         created_at = self.created_at
 
+        expires_at: None | str
+        expires_at = self.expires_at
+
         id = self.id
+
+        idle_days: int | None
+        idle_days = self.idle_days
 
         key_prefix = self.key_prefix
 
@@ -50,7 +60,9 @@ class ApiKeyView:
         field_dict.update(
             {
                 "created_at": created_at,
+                "expires_at": expires_at,
                 "id": id,
+                "idle_days": idle_days,
                 "key_prefix": key_prefix,
                 "last_used_at": last_used_at,
                 "name": name,
@@ -71,7 +83,21 @@ class ApiKeyView:
 
         created_at = _parse_created_at(d.pop("created_at"))
 
+        def _parse_expires_at(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
+
+        expires_at = _parse_expires_at(d.pop("expires_at"))
+
         id = d.pop("id")
+
+        def _parse_idle_days(data: object) -> int | None:
+            if data is None:
+                return data
+            return cast(int | None, data)
+
+        idle_days = _parse_idle_days(d.pop("idle_days"))
 
         key_prefix = d.pop("key_prefix")
 
@@ -93,7 +119,9 @@ class ApiKeyView:
 
         api_key_view = cls(
             created_at=created_at,
+            expires_at=expires_at,
             id=id,
+            idle_days=idle_days,
             key_prefix=key_prefix,
             last_used_at=last_used_at,
             name=name,

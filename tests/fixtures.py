@@ -467,8 +467,10 @@ def downgrade_to_v3(conn) -> None:
 
     Only a database with at most one organization can be taken back.
     """
+    conn.execute("ALTER TABLE api_keys DROP COLUMN idle_days")
+    conn.execute("DROP TABLE device_logins")
     conn.execute("DROP TABLE organization_invites")
-    conn.execute("DELETE FROM schema_migrations WHERE version=5")
+    conn.execute("DELETE FROM schema_migrations WHERE version IN (5,6)")
     conn.execute("DROP TRIGGER memories_subject_in_workspace ON memories")
     conn.execute("DROP TRIGGER entities_workspace_is_root ON entities")
     conn.execute("DROP FUNCTION memkit_check_subject()")

@@ -83,6 +83,24 @@ class ApiKeyIn(StrictModel):
     user_id: Identifier | None = None
 
 
+class DeviceLoginIn(StrictModel):
+    # What the person approving it is shown, so it should name the machine.
+    name: Name
+
+
+class DeviceTokenIn(StrictModel):
+    device_secret: InviteToken
+
+
+class DeviceCodeIn(StrictModel):
+    code: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
+
+
+class SignOutIn(StrictModel):
+    # Also end agents that were let in through the browser.
+    devices: bool = False
+
+
 class EntityIn(StrictModel):
     kind: Literal["project", "product", "company", "person", "custom"]
     name: ShortText
@@ -429,6 +447,47 @@ class ApiKeyView(View):
     created_at: str | None
     last_used_at: str | None
     revoked_at: str | None
+    # Days without use after which it stops working; null never does.
+    idle_days: int | None
+    expires_at: str | None
+
+
+class DeviceLoginOut(View):
+    device_secret: str
+    user_code: str
+    # Where the person approves it. The code is in the fragment, which browsers
+    # do not send, so it stays out of access logs.
+    approve_path: str
+    expires_at: str
+    poll_seconds: int
+
+
+class DeviceTokenOut(View):
+    status: Literal["pending", "denied", "approved"]
+    token: str | None
+    key_id: str | None
+    handle: str | None
+
+
+class DeviceRequestOut(View):
+    name: str
+    user_code: str
+    address: str | None
+    created_at: str
+    expires_at: str
+
+
+class BrowserSessionView(View):
+    id: str
+    created_at: str
+    last_seen_at: str
+    address: str | None
+    user_agent: str | None
+    current: bool
+
+
+class BrowserSessionsOut(View):
+    items: list[BrowserSessionView]
 
 
 class EntityMemberView(View):
@@ -477,6 +536,7 @@ class MemorySummary(View):
 
 
 class MemoryRecord(MemorySummary):
+    workspace_id: NotRequired[str]
     author: str | None
     context: dict[str, Any]
     valid_until: str | None
@@ -486,6 +546,16 @@ class MemoryRecord(MemorySummary):
     extraction_version: NotRequired[str]
     writable: NotRequired[bool]
     sessions: NotRequired[list[str]]
+
+
+class Facet(View):
+    value: str
+    count: int
+
+
+class MemoryFacetsOut(View):
+    kinds: list[Facet]
+    tags: list[Facet]
 
 
 class EvidenceSpan(View):

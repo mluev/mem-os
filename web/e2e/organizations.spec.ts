@@ -20,6 +20,7 @@ async function serve(page: Page, handler: (route: Route, path: string, workspace
     if (path === "/v1/admin/stats/review") return route.fulfill({ json: reviewStats });
     if (path === "/v1/entities") return route.fulfill({ json: { items: [] } });
     if (path === "/v1/memories") return route.fulfill({ json: { items: [], total: 0, limit: 50, offset: 0 } });
+    if (path === "/v1/memories/facets") return route.fulfill({ json: { kinds: [], tags: [] } satisfies Schema["MemoryFacetsOut"] });
     await route.fulfill({ status: 500, json: { detail: `Unmocked endpoint: ${path}` } });
   });
 }
@@ -63,7 +64,7 @@ test("opens old links and the bare address in the last workspace used", async ({
   await expect(page).toHaveURL(/\/ui\/w\/personal\/memories\?tag=billing$/);
   await expect(page.getByRole("button", { name: "Workspace: Personal" })).toBeVisible();
   await page.keyboard.press("ControlOrMeta+k");
-  await page.getByPlaceholder("Go to a screen or workspace…").fill("acme");
+  await page.getByPlaceholder("Find a memory, person, project or screen…").fill("acme");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/ui\/w\/acme\/memories/);
   await page.goto("/ui/team");
@@ -263,4 +264,75 @@ test("a new memory goes to the workspace on screen", async ({ page }) => {
   await page.getByRole("dialog").getByLabel(/^Memory/).fill("Acme ships on Fridays");
   await page.getByRole("dialog").getByRole("button", { name: /^(Add|Save)/ }).click();
   await expect.poll(() => saved?.scope).toBe("acme");
+});
+
+test("a machine is let in only after its code is shown, and survives signing in first", async ({ page }) => {
+  let signedIn = false;
+  const answers: unknown[] = [];
+  const asked = { user_code: "BCDF-GHJK", name: "memos on studio-mac", address: "203.0.113.7", created_at: memory.created_at, expires_at: later } satisfies Schema["DeviceRequestOut"];
+  await serve(page, async (route, path) => {
+    if (path === "/v1/auth/me" && !signedIn) await route.fulfill({ status: 401, json: { detail: "authentication required" } });
+    else if (path === "/v1/auth/login") {
+      signedIn = true;
+      await route.fulfill({ json: { user: alice, csrf_required_header: "X-Requested-With" } satisfies Schema["SessionOut"] });
+    } else if (path === "/v1/auth/device/lookup") await route.fulfill({ json: asked });
+    else if (path === "/v1/auth/device/approve") {
+      answers.push(route.request().postDataJSON());
+      await route.fulfill({ status: 204 });
+    } else return false;
+    return true;
+  });
+  await page.goto("/ui/device#BCDF-GHJK");
+  await page.getByLabel("Handle").fill("alice");
+  await page.getByLabel("Password").fill("test-password");
+  await page.getByRole("button", { name: "Open dashboard" }).click();
+  await expect(page.getByText("BCDF-GHJK")).toBeVisible();
+  await expect(page.getByText("memos on studio-mac")).toBeVisible();
+  expect(answers).toEqual([]);
+  await page.getByRole("button", { name: "The code matches, let it in" }).click();
+  await expect(page.getByRole("heading", { name: "You're logged in there" })).toBeVisible();
+  expect(answers).toEqual([{ code: "BCDF-GHJK" }]);
+});
+
+const person = (id: string, slug: string, name: string, workspace_id: string) =>
+  ({ id, slug, name, workspace_id, kind: "person", aliases: [], archived_at: null });
+
+test("finds a person here, then in every workspace", async ({ page }) => {
+  const here = person("p1", "marta-kowalska", "Marta Kowalska", acme.id);
+  const elsewhere = person("p2", "marta-petrova", "Marta Petrova", personal.id);
+  await serve(page, async (route, path, workspace) => {
+    if (path !== "/v1/entities") return false;
+    await route.fulfill({ json: { items: workspace === acme.id ? [here] : [here, elsewhere] } });
+    return true;
+  });
+  await page.goto("/ui/w/acme/memories");
+  await expect(page.getByRole("button", { name: "Workspace: Acme Studio" })).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByPlaceholder("Find a memory, person, project or screen…").fill("marta");
+  await expect(page.getByRole("option", { name: "Marta Kowalska" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("option", { name: "Marta Petrova" })).not.toBeAttached();
+  await page.getByRole("button", { name: "Look everywhere" }).click();
+  await expect(page.getByRole("option", { name: "Marta Petrova" })).toBeVisible();
+  await expect(page.getByRole("option", { name: "Marta Kowalska" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("option", { name: "Marta Petrova" }).click();
+  await expect(page).toHaveURL(/\/ui\/w\/personal\/entities\/marta-petrova$/);
+});
+
+test("filters memories by a tag found by typing", async ({ page }) => {
+  const tags: (string | null)[] = [];
+  await serve(page, async (route, path) => {
+    if (path === "/v1/memories/facets") await route.fulfill({ json: { kinds: [{ value: "fact", count: 3 }], tags: ["schedule", "billing", "brief", "casting", "colour", "edit", "grade", "music", "props", "sound", "studio", "wardrobe"].map((value) => ({ value, count: 1 })) } satisfies Schema["MemoryFacetsOut"] });
+    else if (path === "/v1/memories") {
+      tags.push(new URL(route.request().url()).searchParams.get("tag"));
+      await route.fulfill({ json: listing("Marta books the studio on Tuesdays") });
+    } else return false;
+    return true;
+  });
+  await page.goto("/ui/w/acme/memories");
+  await page.getByRole("button", { name: "Tag" }).click();
+  await page.getByPlaceholder("Find tag…").fill("sched");
+  await expect(page.getByRole("option", { name: "billing" })).not.toBeAttached();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/tag=schedule/);
+  await expect.poll(() => tags).toContain("schedule");
 });

@@ -36,6 +36,8 @@ from ..http import (
     get_principal,
     open_browser_session,
     require_admin,
+    require_browser,
+    set_session_cookie,
 )
 from ..principal import Principal
 from ..schemas import (
@@ -149,9 +151,19 @@ def logout(
 
 @router.get("/v1/auth/me")
 def whoami(
+    response: Response,
     principal: Principal = Depends(get_principal),
     conn: psycopg.Connection = Depends(get_conn),
+    settings: Settings = Depends(get_settings),
+    memkit_session: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
 ) -> PrincipalView:
+    """Who is calling. Opening the dashboard also renews its cookie.
+
+    The session is extended on every request, but a cookie keeps the date it was
+    set with, so without this a daily visitor would still be asked to sign in.
+    """
+    if principal.auth_kind == "session" and memkit_session:
+        set_session_cookie(response, settings, memkit_session)
     return principal_module.describe(principal, scope_summaries(conn, principal))
 
 
@@ -182,7 +194,9 @@ def list_api_keys(
     conn: psycopg.Connection = Depends(get_conn),
 ) -> ApiKeysOut:
     rows = conn.execute(
-        """SELECT id,name,key_prefix,created_at,last_used_at,revoked_at
+        """SELECT id,name,key_prefix,created_at,last_used_at,revoked_at,idle_days,
+                  coalesce(last_used_at,created_at)
+                      + make_interval(days => idle_days) AS expires_at
              FROM api_keys WHERE user_id=%s ORDER BY created_at DESC""",
         (principal.user_id,),
     ).fetchall()
@@ -195,6 +209,8 @@ def list_api_keys(
                 "created_at": iso(row["created_at"]),
                 "last_used_at": iso(row["last_used_at"]),
                 "revoked_at": iso(row["revoked_at"]),
+                "idle_days": row["idle_days"],
+                "expires_at": iso(row["expires_at"]),
             }
             for row in rows
         ]
@@ -204,13 +220,14 @@ def list_api_keys(
 @router.post("/v1/api-keys", status_code=201)
 def create_api_key(
     body: ApiKeyIn,
-    principal: Principal = Depends(get_principal),
+    principal: Principal = Depends(require_browser),
     conn: psycopg.Connection = Depends(get_conn),
 ) -> KeyCreatedOut:
     """Mint a key. The secret is returned once and never stored in the clear.
 
     Only ever for the caller. A key opens everything its person can reach, so
-    an administrator who could mint one for somebody else could read them.
+    an administrator who could mint one for somebody else could read them. And
+    only from a signed-in browser, so a leaked key cannot replace itself.
     """
     if body.user_id and body.user_id != principal.user_id:
         raise HTTPException(403, "a key can only be created by the person it belongs to")

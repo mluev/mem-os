@@ -12,8 +12,17 @@ from .backup_view import BackupView
 from .backups_out import BackupsOut
 from .batch_out import BatchOut
 from .batch_out_items_item import BatchOutItemsItem
+from .browser_session_view import BrowserSessionView
+from .browser_sessions_out import BrowserSessionsOut
 from .consolidate_in import ConsolidateIn
 from .database_health import DatabaseHealth
+from .device_code_in import DeviceCodeIn
+from .device_login_in import DeviceLoginIn
+from .device_login_out import DeviceLoginOut
+from .device_request_out import DeviceRequestOut
+from .device_token_in import DeviceTokenIn
+from .device_token_out import DeviceTokenOut
+from .device_token_out_status import DeviceTokenOutStatus
 from .dream_in import DreamIn
 from .embedder_health import EmbedderHealth
 from .entities_out import EntitiesOut
@@ -39,6 +48,7 @@ from .erase_in import EraseIn
 from .evidence_batch_in import EvidenceBatchIn
 from .evidence_span import EvidenceSpan
 from .evidence_span_evidence_status import EvidenceSpanEvidenceStatus
+from .facet import Facet
 from .feedback_in import FeedbackIn
 from .feedback_out import FeedbackOut
 from .flexible_out import FlexibleOut
@@ -76,6 +86,7 @@ from .login_in import LoginIn
 from .member_in import MemberIn
 from .member_in_role import MemberInRole
 from .memory_created_out import MemoryCreatedOut
+from .memory_facets_out import MemoryFacetsOut
 from .memory_history_out import MemoryHistoryOut
 from .memory_in import MemoryIn
 from .memory_in_context import MemoryInContext
@@ -185,6 +196,7 @@ from .session_out import SessionOut
 from .session_view import SessionView
 from .session_view_context import SessionViewContext
 from .sessions_out import SessionsOut
+from .sign_out_in import SignOutIn
 from .stage_latency import StageLatency
 from .temporal_intent_view import TemporalIntentView
 from .temporal_intent_view_order_type_0 import TemporalIntentViewOrderType0
@@ -231,8 +243,17 @@ __all__ = (
     "BackupView",
     "BatchOut",
     "BatchOutItemsItem",
+    "BrowserSessionsOut",
+    "BrowserSessionView",
     "ConsolidateIn",
     "DatabaseHealth",
+    "DeviceCodeIn",
+    "DeviceLoginIn",
+    "DeviceLoginOut",
+    "DeviceRequestOut",
+    "DeviceTokenIn",
+    "DeviceTokenOut",
+    "DeviceTokenOutStatus",
     "DreamIn",
     "EmbedderHealth",
     "EntitiesOut",
@@ -258,6 +279,7 @@ __all__ = (
     "EvidenceBatchIn",
     "EvidenceSpan",
     "EvidenceSpanEvidenceStatus",
+    "Facet",
     "FeedbackIn",
     "FeedbackOut",
     "FlexibleOut",
@@ -295,6 +317,7 @@ __all__ = (
     "MemberIn",
     "MemberInRole",
     "MemoryCreatedOut",
+    "MemoryFacetsOut",
     "MemoryHistoryOut",
     "MemoryIn",
     "MemoryInContext",
@@ -404,6 +427,7 @@ __all__ = (
     "SessionsOut",
     "SessionView",
     "SessionViewContext",
+    "SignOutIn",
     "StageLatency",
     "TemporalIntentView",
     "TemporalIntentViewOrderType0",

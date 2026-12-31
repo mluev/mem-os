@@ -268,5 +268,6 @@ def sample_path(path: str) -> str:
         .replace("{job_id}", "00000000-0000-0000-0000-000000000000")
         .replace("{alias}", "nobody")
         .replace("{organization}", "no-such-organization")
+        .replace("{browser_id}", "00000000-0000-0000-0000-000000000000")
         .replace("{invite_id}", "00000000-0000-0000-0000-000000000000")
     )

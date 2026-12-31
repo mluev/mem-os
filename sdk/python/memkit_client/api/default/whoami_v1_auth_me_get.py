@@ -76,6 +76,11 @@ def sync_detailed(
 ) -> Response[HTTPValidationError | PrincipalView]:
     """Whoami
 
+     Who is calling. Opening the dashboard also renews its cookie.
+
+    The session is extended on every request, but a cookie keeps the date it was
+    set with, so without this a daily visitor would still be asked to sign in.
+
     Args:
         x_requested_with (None | str | Unset):
         x_memkit_workspace (None | str | Unset):
@@ -111,6 +116,11 @@ def sync(
 ) -> HTTPValidationError | PrincipalView | None:
     """Whoami
 
+     Who is calling. Opening the dashboard also renews its cookie.
+
+    The session is extended on every request, but a cookie keeps the date it was
+    set with, so without this a daily visitor would still be asked to sign in.
+
     Args:
         x_requested_with (None | str | Unset):
         x_memkit_workspace (None | str | Unset):
@@ -140,6 +150,11 @@ async def asyncio_detailed(
     memkit_session: None | str | Unset = UNSET,
 ) -> Response[HTTPValidationError | PrincipalView]:
     """Whoami
+
+     Who is calling. Opening the dashboard also renews its cookie.
+
+    The session is extended on every request, but a cookie keeps the date it was
+    set with, so without this a daily visitor would still be asked to sign in.
 
     Args:
         x_requested_with (None | str | Unset):
@@ -173,6 +188,11 @@ async def asyncio(
     memkit_session: None | str | Unset = UNSET,
 ) -> HTTPValidationError | PrincipalView | None:
     """Whoami
+
+     Who is calling. Opening the dashboard also renews its cookie.
+
+    The session is extended on every request, but a cookie keeps the date it was
+    set with, so without this a daily visitor would still be asked to sign in.
 
     Args:
         x_requested_with (None | str | Unset):

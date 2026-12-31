@@ -20,6 +20,12 @@ export function findWorkspace(
   return workspaces.find((one) => workspacePath(one) === path || one.slug === path);
 }
 
+/** Whether every word typed starts or continues one of these names. */
+export function matchesName(typed: string, names: readonly string[]): boolean {
+  const text = names.join(" ").toLocaleLowerCase();
+  return typed.toLocaleLowerCase().split(/\s+/).every((word) => text.includes(word));
+}
+
 export function rememberWorkspace(workspace: Workspace): void {
   localStorage.setItem(LAST_USED, workspacePath(workspace));
 }

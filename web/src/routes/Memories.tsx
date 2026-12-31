@@ -404,6 +404,13 @@ export function Memories() {
           onChange={(kind) => commit(withFilters(search, { kind }))}
         />
         <FilterSelect
+          label="Tag"
+          value={search.tag}
+          options={options.tags.map((tag) => ({ value: tag, label: tag }))}
+          anyLabel="Any tag"
+          onChange={(tag) => commit(withFilters(search, { tag }))}
+        />
+        <FilterSelect
           label="Scope"
           value={search.scope}
           options={scopeOptions(options.scopes)}

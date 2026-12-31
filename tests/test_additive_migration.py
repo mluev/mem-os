@@ -47,7 +47,7 @@ def test_v1_data_and_migration_checksum_survive_upgrade(database_url, clean_data
     db.init_db(database_url)  # Repeated startup is idempotent.
     assert [
         r["version"] for r in conn.execute("SELECT version FROM schema_migrations ORDER BY version")
-    ] == [1, 2, 3, 4, 5]
+    ] == [1, 2, 3, 4, 5, 6]
 
 
 def test_v2_evidence_backfills_document_date_and_mentions(database_url, clean_database):

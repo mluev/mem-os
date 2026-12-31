@@ -101,6 +101,12 @@ class TwoOrganizations(ApiTestCase):
                 "UPDATE judge_runs SET workspace_id=%s,input=%s,output=%s,error=%s WHERE id=%s",
                 (org_id, Jsonb({"t": MARK}), Jsonb({"t": MARK}), f"bad {MARK}", run_id),
             )
+            auth.start_session(self.db, user_id=carol, ttl_days=1)
+            browser_id = str(
+                self.db.execute(
+                    "SELECT id FROM auth_sessions WHERE user_id=%s", (carol,)
+                ).fetchone()["id"]
+            )
             item_id = str(uuid.uuid4())
             self.db.execute(
                 """INSERT INTO needs_attention (id,user_id,scope_id,kind,ref_memory_id,payload)
@@ -136,6 +142,7 @@ class TwoOrganizations(ApiTestCase):
             item=item_id,
             key=key_id,
             invite=str(invite.row["id"]),
+            browser=browser_id,
         )
 
     def join(self, who: str, role: str = "member") -> None:
@@ -167,6 +174,7 @@ class RouteSweepTest(TwoOrganizations):
             "{alias}": f"{MARK}-repo",
             "{organization}": self.rival.org,
             "{invite_id}": self.rival.invite,
+            "{browser_id}": self.rival.browser,
         }
         for name, value in values.items():
             path = path.replace(name, value)
@@ -208,6 +216,11 @@ class RouteSweepTest(TwoOrganizations):
         },
         "POST /v1/sessions/{session_id}/close": {},
         "POST /v1/auth/password": None,
+        "POST /v1/auth/device/lookup": {"code": "BCDF-GHJK"},
+        "POST /v1/auth/device/approve": {"code": "BCDF-GHJK"},
+        "POST /v1/auth/device/deny": {"code": "BCDF-GHJK"},
+        "DELETE /v1/auth/sessions/{browser_id}": {},
+        "POST /v1/auth/sign-out-others": {"devices": True},
         "POST /v1/api-keys": {"name": "stolen", "user_id": "{carol}"},
         "DELETE /v1/api-keys/{key_id}": {},
         "POST /v1/users": None,
@@ -287,6 +300,8 @@ class RouteSweepTest(TwoOrganizations):
                 WHERE e.workspace_id=%s ORDER BY 1""",
             "SELECT id,revoked_at,accepted_at FROM organization_invites WHERE organization_id=%s",
             "SELECT status FROM needs_attention WHERE payload->>'workspace_id'=%s",
+            """SELECT s.id,s.revoked_at FROM auth_sessions s JOIN entities e
+                 ON e.created_by=s.user_id WHERE e.id=%s""",
         )
         return [
             [tuple(map(str, dict(row).values())) for row in self.sql(query, self.rival.org)]

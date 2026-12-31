@@ -75,8 +75,8 @@ Never invent credentials, identities, scopes, IDs, facts or sources.
   no access. A fact about a colleague belongs in the organization's
   scope with that colleague as subject. Each person also has a personal
   workspace that nobody else can read.
-- Writes are private unless you pass `--scope` or the repository's
-  `.memkit.toml` sets `entity` as the default. Share only what the user meant to
+- Writes are private unless you pass `--scope` or `--in ORGANIZATION`, or the
+  repository's `.memkit.toml` sets `entity` or `workspace`. Share only what the user meant to
   share; when unsure, keep it private or ask.
 - A refused scope is a failed write: report it and do not change the
   destination to bypass access rules.
@@ -105,12 +105,13 @@ exact arguments, and `--help` on any command.
 | Area | Commands | Reference |
 |---|---|---|
 | Recall and profiles | `search`, `profile`, `memories search`, `memories list`, `profiles render` | [memory-and-retrieval](references/memory-and-retrieval.md) |
-| Memories | `remember`, `forget`, `memories create/get/update/archive/restore/history/sources/forget-matching/dream` | [memory-and-retrieval](references/memory-and-retrieval.md) |
+| Memories | `remember`, `forget`, `memories create/facets/get/update/archive/restore/history/sources/forget-matching/dream` | [memory-and-retrieval](references/memory-and-retrieval.md) |
 | Review and quality | `review list`, `memories review`, `attention resolve`, `retrieval list/feedback/legacy-feedback` | [memory-and-retrieval](references/memory-and-retrieval.md) |
 | People, projects, teams | `entities list/create/resolve/get/update/archive/profile`, `entities aliases add/remove`, `entities members set/remove` | [memory-and-retrieval](references/memory-and-retrieval.md) |
 | Synchronization | `evidence add/batch`, `sessions close/list/messages/memories`, `jobs list/get/cancel/download`, `agents status` | [synchronization](references/synchronization.md) |
-| Connection and agents | `setup`, `connections list/use/remove`, `status`, `health`, `ready`, `whoami`, `agents install/status`, `commands`, `schema` | [setup-and-operations](references/setup-and-operations.md) |
-| Accounts and access | `auth login/logout/me/password`, `keys list/create/revoke`, `users list/create/update/erase`, `policies list/create` | [setup-and-operations](references/setup-and-operations.md) |
+| Connection and agents | `login`, `logout`, `setup`, `connections list/use/remove`, `status`, `health`, `ready`, `whoami`, `agents install/status`, `commands`, `schema` | [setup-and-operations](references/setup-and-operations.md) |
+| Organizations | `organizations create`, `organizations members list/update/remove`, `organizations invites create/list/revoke`, `invites preview/accept/register` | [setup-and-operations](references/setup-and-operations.md) |
+| Accounts and access | `auth login/logout/me/password`, `auth device start/collect/lookup/approve/deny`, `auth browsers list/end/end-others`, `keys list/create/revoke`, `users list/create/update/erase`, `policies list/create` | [setup-and-operations](references/setup-and-operations.md) |
 | Data and administration | `export`, `admin health/metrics/backups/reindex/consolidate/reextract`, `admin judge-runs list/get`, `admin stats …`, `server …`, `server backup …` | [setup-and-operations](references/setup-and-operations.md) |
 
 Accounts, keys, policies, erasure, deployment and administration act on real

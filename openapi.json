@@ -97,9 +97,31 @@
             ],
             "title": "Created At"
           },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "idle_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idle Days"
           },
           "key_prefix": {
             "title": "Key Prefix",
@@ -138,7 +160,9 @@
           "key_prefix",
           "created_at",
           "last_used_at",
-          "revoked_at"
+          "revoked_at",
+          "idle_days",
+          "expires_at"
         ],
         "title": "ApiKeyView",
         "type": "object"
@@ -290,6 +314,76 @@
         "title": "BatchOut",
         "type": "object"
       },
+      "BrowserSessionView": {
+        "additionalProperties": true,
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_seen_at": {
+            "title": "Last Seen At",
+            "type": "string"
+          },
+          "user_agent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Agent"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "last_seen_at",
+          "address",
+          "user_agent",
+          "current"
+        ],
+        "title": "BrowserSessionView",
+        "type": "object"
+      },
+      "BrowserSessionsOut": {
+        "additionalProperties": true,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BrowserSessionView"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "BrowserSessionsOut",
+        "type": "object"
+      },
       "ConsolidateIn": {
         "additionalProperties": false,
         "properties": {
@@ -326,6 +420,184 @@
           "schema_version"
         ],
         "title": "DatabaseHealth",
+        "type": "object"
+      },
+      "DeviceCodeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "DeviceCodeIn",
+        "type": "object"
+      },
+      "DeviceLoginIn": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "DeviceLoginIn",
+        "type": "object"
+      },
+      "DeviceLoginOut": {
+        "additionalProperties": true,
+        "properties": {
+          "approve_path": {
+            "title": "Approve Path",
+            "type": "string"
+          },
+          "device_secret": {
+            "title": "Device Secret",
+            "type": "string"
+          },
+          "expires_at": {
+            "title": "Expires At",
+            "type": "string"
+          },
+          "poll_seconds": {
+            "title": "Poll Seconds",
+            "type": "integer"
+          },
+          "user_code": {
+            "title": "User Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device_secret",
+          "user_code",
+          "approve_path",
+          "expires_at",
+          "poll_seconds"
+        ],
+        "title": "DeviceLoginOut",
+        "type": "object"
+      },
+      "DeviceRequestOut": {
+        "additionalProperties": true,
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "expires_at": {
+            "title": "Expires At",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "user_code": {
+            "title": "User Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "user_code",
+          "address",
+          "created_at",
+          "expires_at"
+        ],
+        "title": "DeviceRequestOut",
+        "type": "object"
+      },
+      "DeviceTokenIn": {
+        "additionalProperties": false,
+        "properties": {
+          "device_secret": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Device Secret",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device_secret"
+        ],
+        "title": "DeviceTokenIn",
+        "type": "object"
+      },
+      "DeviceTokenOut": {
+        "additionalProperties": true,
+        "properties": {
+          "handle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handle"
+          },
+          "key_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Id"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "denied",
+              "approved"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          }
+        },
+        "required": [
+          "status",
+          "token",
+          "key_id",
+          "handle"
+        ],
+        "title": "DeviceTokenOut",
         "type": "object"
       },
       "DreamIn": {
@@ -987,6 +1259,25 @@
           "created_at"
         ],
         "title": "EvidenceSpan",
+        "type": "object"
+      },
+      "Facet": {
+        "additionalProperties": true,
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "count"
+        ],
+        "title": "Facet",
         "type": "object"
       },
       "FeedbackIn": {
@@ -2173,6 +2464,31 @@
         "title": "MemoryCreatedOut",
         "type": "object"
       },
+      "MemoryFacetsOut": {
+        "additionalProperties": true,
+        "properties": {
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/Facet"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/Facet"
+            },
+            "title": "Tags",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kinds",
+          "tags"
+        ],
+        "title": "MemoryFacetsOut",
+        "type": "object"
+      },
       "MemoryHistoryOut": {
         "additionalProperties": false,
         "properties": {
@@ -2800,6 +3116,10 @@
               }
             ],
             "title": "Valid Until"
+          },
+          "workspace_id": {
+            "title": "Workspace Id",
+            "type": "string"
           },
           "writable": {
             "title": "Writable",
@@ -6020,6 +6340,18 @@
         "title": "SessionsOut",
         "type": "object"
       },
+      "SignOutIn": {
+        "additionalProperties": false,
+        "properties": {
+          "devices": {
+            "default": false,
+            "title": "Devices",
+            "type": "boolean"
+          }
+        },
+        "title": "SignOutIn",
+        "type": "object"
+      },
       "StageLatency": {
         "additionalProperties": true,
         "properties": {
@@ -8206,7 +8538,7 @@
         "summary": "List Api Keys"
       },
       "post": {
-        "description": "Mint a key. The secret is returned once and never stored in the clear.\n\nOnly ever for the caller. A key opens everything its person can reach, so\nan administrator who could mint one for somebody else could read them.",
+        "description": "Mint a key. The secret is returned once and never stored in the clear.\n\nOnly ever for the caller. A key opens everything its person can reach, so\nan administrator who could mint one for somebody else could read them. And\nonly from a signed-in browser, so a leaked key cannot replace itself.",
         "operationId": "create_api_key_v1_api_keys_post",
         "parameters": [
           {
@@ -8493,6 +8825,365 @@
         "summary": "Resolve Attention"
       }
     },
+    "/v1/auth/device": {
+      "post": {
+        "description": "Ask to be let in. Somebody signed in to the dashboard has to approve it.",
+        "operationId": "start_device_login_v1_auth_device_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceLoginIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceLoginOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Device Login"
+      }
+    },
+    "/v1/auth/device/approve": {
+      "post": {
+        "description": "Let the machine in as the caller. It can then reach all they can.",
+        "operationId": "approve_device_login_v1_auth_device_approve_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "memkit_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Memkit Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceCodeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Approve Device Login"
+      }
+    },
+    "/v1/auth/device/deny": {
+      "post": {
+        "operationId": "deny_device_login_v1_auth_device_deny_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "memkit_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Memkit Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceCodeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Deny Device Login"
+      }
+    },
+    "/v1/auth/device/lookup": {
+      "post": {
+        "description": "Which machine is asking, so the person can tell whether it is theirs.",
+        "operationId": "look_up_device_login_v1_auth_device_lookup_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "memkit_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Memkit Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceCodeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Look Up Device Login"
+      }
+    },
+    "/v1/auth/device/token": {
+      "post": {
+        "description": "Exchange an approved login for its key. It is handed over once.",
+        "operationId": "collect_device_token_v1_auth_device_token_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceTokenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceTokenOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Collect Device Token"
+      }
+    },
     "/v1/auth/login": {
       "post": {
         "description": "Exchange a password for a session cookie.\n\nFailures are counted per handle and per address and answered identically,\nso the endpoint cannot be used to discover which handles exist.",
@@ -8580,6 +9271,7 @@
     },
     "/v1/auth/me": {
       "get": {
+        "description": "Who is calling. Opening the dashboard also renews its cookie.\n\nThe session is extended on every request, but a cookie keeps the date it was\nset with, so without this a daily visitor would still be asked to sign in.",
         "operationId": "whoami_v1_auth_me_get",
         "parameters": [
           {
@@ -8753,6 +9445,276 @@
           }
         ],
         "summary": "Change Password"
+      }
+    },
+    "/v1/auth/sessions": {
+      "get": {
+        "description": "The browsers the caller is signed in on.",
+        "operationId": "list_browser_sessions_v1_auth_sessions_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "memkit_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Memkit Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrowserSessionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "List Browser Sessions"
+      }
+    },
+    "/v1/auth/sessions/{browser_id}": {
+      "delete": {
+        "operationId": "end_browser_session_v1_auth_sessions__browser_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "browser_id",
+            "required": true,
+            "schema": {
+              "title": "Browser Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "memkit_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Memkit Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "End Browser Session"
+      }
+    },
+    "/v1/auth/sign-out-others": {
+      "post": {
+        "description": "End every other browser session and, if asked, every approved agent.",
+        "operationId": "sign_out_others_v1_auth_sign_out_others_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "memkit_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Memkit Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignOutIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Sign Out Others"
       }
     },
     "/v1/dream": {
@@ -11177,6 +12139,90 @@
           }
         ],
         "summary": "Post Memory"
+      }
+    },
+    "/v1/memories/facets": {
+      "get": {
+        "description": "The kinds and tags in use here, the most used first, for filling filters.\n\nBoth are free text, so nothing but the memories themselves can list them.",
+        "operationId": "memory_facets_v1_memories_facets_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-memkit-workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Memkit-Workspace"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "memkit_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Memkit Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryFacetsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Memory Facets"
       }
     },
     "/v1/memories/forget": {

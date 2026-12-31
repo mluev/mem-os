@@ -9,18 +9,32 @@ the user what a destructive command will do before running it.
 
 Install the CLI either from a release wheel with `uv tool install memos_cli-*.whl`
 or `pipx install`, or from a checkout with `uv tool install ./cli`. Then connect
-once:
+once. The person approves the login in their browser, so you never handle a
+password:
 
 ```bash
-memos setup --api-key-file ./memos-key --json
-memos setup --handle alice --password-file ./password --agents claude codex --json
+memos login --start --url https://your-memory-server --json
+memos login --finish --json
+memos agents install --json
 memos status --json
 memos whoami --json
 ```
 
-- Setup saves a named connection (`--name`, default `default`). With a handle
-  and password it creates a device key, and never stores the password.
-  `--agents` also installs agent integrations (see below).
+- `--start` returns `approve_url` and `user_code`. Give the user both, ask them
+  to check that the page shows the same code, then run `--finish`, which waits
+  for the answer. `--wait SECONDS` returns sooner; run `--finish` again to go on.
+  In a person's own terminal, plain `memos login` does all of it.
+- The key is saved on this machine and used from then on. It stops working after
+  90 days without use. On an `authentication` error, start the login again.
+- `memos logout --json` revokes this machine's key.
+- Without a browser, use a key made on the dashboard's Devices page, or a
+  password file:
+
+```bash
+memos setup --api-key-file ./memos-key --json
+memos setup --handle alice --password-file ./password --agents claude codex --json
+```
+
 - Never ask the user to paste secrets into the chat. Point them to a key or
   password file, or to `-` for stdin in their own terminal.
 - `memos status` checks the URL, identity and service readiness together.
@@ -41,6 +55,41 @@ memos search "on-call rota" --connection work --json
   3. the repository's `.memkit.toml` `connection`
   4. the saved default
 - `--url` and `MEMOS_URL` override the URL.
+
+## Workspaces
+
+A person has a private personal workspace and belongs to any number of
+organizations. Everyone in an organization can read everything in it.
+`memos whoami --json` lists them.
+
+```bash
+memos search "launch date" --in acme --json
+memos remember "Launch is in March" --in acme --json
+memos search "gift ideas" --in personal --json
+```
+
+- Without `--in`, reads cover every workspace the user has and an unaddressed
+  write is private.
+- With `--in ORGANIZATION`, an unaddressed write is visible to everyone in that
+  organization. Do that only when the user meant to share it.
+- `MEMOS_WORKSPACE` or the repository's `.memkit.toml` `workspace` set it for
+  every command.
+
+```bash
+memos organizations create --name "Acme" --json
+memos organizations members list acme --json
+memos organizations members update acme USER_ID --role viewer --json
+memos organizations members remove acme USER_ID --json
+memos organizations invites create acme --label "Sam" --json
+memos organizations invites list acme --json
+memos organizations invites revoke acme INVITE_ID --json
+memos invites preview --data @invite.json --json
+memos invites accept --data @invite.json --json
+memos invites register --data @new-account.json --json
+```
+
+An invitation link works once, for seven days, for whoever holds it. Create one
+only when asked, and give it only to the user.
 
 ## Agent integrations
 
@@ -66,6 +115,9 @@ memos agents status --json
 
 Repository defaults live in `.memkit.toml` at the repository root:
 
+- `workspace`: the organization this repository belongs to, by slug. Captured
+  conversations go there and recall searches only there. Without it they stay
+  personal.
 - `entity`: default shared scope for saves.
 - `capture`: whether conversations here are uploaded.
 - `recall`: whether adapters search on each prompt.
@@ -81,6 +133,14 @@ memos auth password --data @password-change.json --json
 memos keys list --json
 memos keys create --name "ci-runner" --json
 memos keys revoke KEY_ID --json
+memos auth device start --name "build box" --json
+memos auth device collect --data @device.json --json
+memos auth device lookup --code BCDF-GHJK --json
+memos auth device approve --code BCDF-GHJK --json
+memos auth device deny --code BCDF-GHJK --json
+memos auth browsers list --json
+memos auth browsers end BROWSER_ID --json
+memos auth browsers end-others --json
 memos users list --json
 memos users create --data @new-user.json --json
 memos users update USER_ID --disabled --json
@@ -90,7 +150,10 @@ memos users erase USER_ID --confirm "ERASE ALL DATA" --json
 - A new key's secret is shown once; tell the user where it went and never
   print it back unless asked.
 - `auth login` and `auth logout` manage browser-style sessions; agents normally
-  use the saved key instead.
+  use the saved key instead. `memos login` is the command that signs a machine in.
+- Making a key, approving a device and ending browser sessions need a signed-in
+  browser. A key is refused, so that a leaked one cannot replace itself: send the
+  user to the dashboard's Devices page.
 - `users erase` irreversibly deletes a person's private data. Their authored
   shared memories remain the team's record. Run it only on an explicit request
   and confirm the target first.

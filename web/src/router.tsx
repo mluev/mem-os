@@ -10,9 +10,11 @@ const root = createRootRoute({ component: Outlet });
 // Outside the gate: whoever opens an invitation may have no account yet.
 const invite = createRoute({ getParentRoute: () => root, path: "/invite", component: lazyRouteComponent(() => import("./routes/Invite"), "Invite") });
 
+// Inside the gate, so approving a machine always has a password behind it.
 const signedIn = createRoute({ getParentRoute: () => root, id: "signed-in", component: () => <AuthGate><Outlet /></AuthGate> });
 const workspace = createRoute({ getParentRoute: () => signedIn, path: "/w/$workspace", component: WorkspaceLayout });
 
+const device = createRoute({ getParentRoute: () => signedIn, path: "/device", component: lazyRouteComponent(() => import("./routes/Device"), "Device") });
 const home = createRoute({ getParentRoute: () => signedIn, path: "/", component: ToWorkspace });
 const unplaced = createRoute({ getParentRoute: () => signedIn, path: "$", component: ToWorkspace });
 
@@ -51,7 +53,7 @@ const entity = createRoute({ getParentRoute: () => workspace, path: "/entities/$
 const members = createRoute({ getParentRoute: () => workspace, path: "/members", component: lazyRouteComponent(() => import("./routes/Members"), "Members") });
 const keys = createRoute({ getParentRoute: () => workspace, path: "/keys", component: lazyRouteComponent(() => import("./routes/Keys"), "Keys") });
 const accounts = createRoute({ getParentRoute: () => workspace, path: "/accounts", component: lazyRouteComponent(() => import("./routes/Accounts"), "Accounts") });
-const search = createRoute({ getParentRoute: () => workspace, path: "/search", validateSearch: (v) => z.object(withDrawer).parse(v), component: lazyRouteComponent(() => import("./routes/SearchPlayground"), "SearchPlayground") });
+const search = createRoute({ getParentRoute: () => workspace, path: "/search", validateSearch: (v) => z.object({ ...withDrawer, q: z.string().optional() }).parse(v), component: lazyRouteComponent(() => import("./routes/SearchPlayground"), "SearchPlayground") });
 const runs = createRoute({ getParentRoute: () => workspace, path: "/judge-runs", component: lazyRouteComponent(() => import("./routes/JudgeRuns"), "JudgeRuns") });
 const run = createRoute({ getParentRoute: () => workspace, path: "/judge-runs/$runId", component: lazyRouteComponent(() => import("./routes/JudgeRuns"), "JudgeRunDetail") });
 const sessions = createRoute({ getParentRoute: () => workspace, path: "/sessions", component: lazyRouteComponent(() => import("./routes/Sessions"), "Sessions") });
@@ -61,6 +63,6 @@ const feedback = createRoute({ getParentRoute: () => workspace, path: "/feedback
 const missing = createRoute({ getParentRoute: () => workspace, path: "$", component: () => <EmptyState title="Screen not found" body="This route does not exist." action={<Link className="button button-secondary" from="/w/$workspace" to="/w/$workspace">Overview</Link>} /> });
 
 const screens = workspace.addChildren([overview, memories, review, entities, entity, members, keys, accounts, search, feedback, runs, run, sessions, session, ops, missing]);
-const routeTree = root.addChildren([invite, signedIn.addChildren([home, screens, unplaced])]);
+const routeTree = root.addChildren([invite, signedIn.addChildren([home, device, screens, unplaced])]);
 export const router = createRouter({ routeTree, basepath: "/ui", defaultPreload: "intent", scrollRestoration: true });
 declare module "@tanstack/react-router" { interface Register { router: typeof router } }

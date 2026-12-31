@@ -20,6 +20,10 @@ def globals_parser():
     parser.add_argument("--text", dest="format", action="store_const", const="text")
     parser.add_argument("--connection", help="saved hosted connection")
     parser.add_argument("--url", help="override hosted URL")
+    # Not --workspace: that is already a field of `profiles render`.
+    parser.add_argument(
+        "--in", dest="workspace", metavar="WORKSPACE", help="only this workspace: slug or personal"
+    )
     parser.add_argument("--timeout", type=float, default=15)
     return parser
 
@@ -53,8 +57,8 @@ def field(parser, name, schema, *, positional=False, dest=None):
 def parser_tree():
     root = Parser(
         prog="memos",
-        description="Hosted memory for people and agents. Start with memos setup.",
-        epilog="Global options: --json, --text (output), --connection NAME, --url URL, --timeout SECONDS. Use commands --json to discover operations.",
+        description="Hosted memory for people and agents. Start with memos login.",
+        epilog="Global options: --json, --text (output), --connection NAME, --url URL, --in WORKSPACE, --timeout SECONDS. Use commands --json to discover operations.",
     )
     root.add_argument("--version", action="version", version=__version__)
     groups = {(): root}
@@ -114,6 +118,17 @@ def parser_tree():
     setup.add_argument(
         "--agents", nargs="*", type=targets, metavar="AGENT", help="claude, hermes or codex"
     )
+    p = leaf(["login"], help="log this machine in once, by approving it in a browser")
+    p.set_defaults(handler="login")
+    p.add_argument("--name", help="connection to save it as; default: the current one")
+    p.add_argument("--no-browser", dest="browser", action="store_false", help="only print the link")
+    p.add_argument("--wait", type=float, metavar="SECONDS", help="stop waiting after this long")
+    steps = p.add_mutually_exclusive_group()
+    steps.add_argument("--start", action="store_true", help="print the link and return")
+    steps.add_argument("--finish", action="store_true", help="collect a login begun by --start")
+    p = leaf(["logout"], help="revoke this machine's key and forget it")
+    p.set_defaults(handler="logout")
+    p.add_argument("--name", help="connection to log out of; default: the current one")
     for cmd in ("list", "use", "remove"):
         p = leaf(["connections", cmd])
         p.set_defaults(handler="connections", action=cmd)
@@ -139,7 +154,7 @@ def split_globals(argv):
     # from memory writes or --name from operation payloads.
     global_args, local_args = [], []
     i = 0
-    valued = {"--connection", "--url", "--timeout"}
+    valued = {"--connection", "--url", "--timeout", "--in"}
     while i < len(argv):
         argument = argv[i]
         if argument == "--":

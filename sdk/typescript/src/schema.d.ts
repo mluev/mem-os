@@ -378,7 +378,8 @@ export interface paths {
          * @description Mint a key. The secret is returned once and never stored in the clear.
          *
          *     Only ever for the caller. A key opens everything its person can reach, so
-         *     an administrator who could mint one for somebody else could read them.
+         *     an administrator who could mint one for somebody else could read them. And
+         *     only from a signed-in browser, so a leaked key cannot replace itself.
          */
         post: operations["create_api_key_v1_api_keys_post"];
         delete?: never;
@@ -422,6 +423,103 @@ export interface paths {
          *     additional change explicitly.
          */
         post: operations["resolve_attention_v1_attention__item_id__resolve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/device": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Device Login
+         * @description Ask to be let in. Somebody signed in to the dashboard has to approve it.
+         */
+        post: operations["start_device_login_v1_auth_device_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/device/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Device Login
+         * @description Let the machine in as the caller. It can then reach all they can.
+         */
+        post: operations["approve_device_login_v1_auth_device_approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/device/deny": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deny Device Login */
+        post: operations["deny_device_login_v1_auth_device_deny_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/device/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look Up Device Login
+         * @description Which machine is asking, so the person can tell whether it is theirs.
+         */
+        post: operations["look_up_device_login_v1_auth_device_lookup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/device/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Collect Device Token
+         * @description Exchange an approved login for its key. It is handed over once.
+         */
+        post: operations["collect_device_token_v1_auth_device_token_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -475,7 +573,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Whoami */
+        /**
+         * Whoami
+         * @description Who is calling. Opening the dashboard also renews its cookie.
+         *
+         *     The session is extended on every request, but a cookie keeps the date it was
+         *     set with, so without this a daily visitor would still be asked to sign in.
+         */
         get: operations["whoami_v1_auth_me_get"];
         put?: never;
         post?: never;
@@ -502,6 +606,63 @@ export interface paths {
          *     that somebody else may have had it.
          */
         post: operations["change_password_v1_auth_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Browser Sessions
+         * @description The browsers the caller is signed in on.
+         */
+        get: operations["list_browser_sessions_v1_auth_sessions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/sessions/{browser_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** End Browser Session */
+        delete: operations["end_browser_session_v1_auth_sessions__browser_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/sign-out-others": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign Out Others
+         * @description End every other browser session and, if asked, every approved agent.
+         */
+        post: operations["sign_out_others_v1_auth_sign_out_others_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -919,6 +1080,28 @@ export interface paths {
          *     else -- a shared scope, or a model-authored write -- starts pending.
          */
         post: operations["post_memory_v1_memories_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/memories/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Memory Facets
+         * @description The kinds and tags in use here, the most used first, for filling filters.
+         *
+         *     Both are free text, so nothing but the memories themselves can list them.
+         */
+        get: operations["memory_facets_v1_memories_facets_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1414,8 +1597,12 @@ export interface components {
         ApiKeyView: {
             /** Created At */
             created_at: string | null;
+            /** Expires At */
+            expires_at: string | null;
             /** Id */
             id: string;
+            /** Idle Days */
+            idle_days: number | null;
             /** Key Prefix */
             key_prefix: string;
             /** Last Used At */
@@ -1483,6 +1670,30 @@ export interface components {
                 [key: string]: unknown;
             }[];
         };
+        /** BrowserSessionView */
+        BrowserSessionView: {
+            /** Address */
+            address: string | null;
+            /** Created At */
+            created_at: string;
+            /** Current */
+            current: boolean;
+            /** Id */
+            id: string;
+            /** Last Seen At */
+            last_seen_at: string;
+            /** User Agent */
+            user_agent: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** BrowserSessionsOut */
+        BrowserSessionsOut: {
+            /** Items */
+            items: components["schemas"]["BrowserSessionView"][];
+        } & {
+            [key: string]: unknown;
+        };
         /** ConsolidateIn */
         ConsolidateIn: {
             /**
@@ -1500,6 +1711,67 @@ export interface components {
         DatabaseHealth: {
             /** Schema Version */
             schema_version: number | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** DeviceCodeIn */
+        DeviceCodeIn: {
+            /** Code */
+            code: string;
+        };
+        /** DeviceLoginIn */
+        DeviceLoginIn: {
+            /** Name */
+            name: string;
+        };
+        /** DeviceLoginOut */
+        DeviceLoginOut: {
+            /** Approve Path */
+            approve_path: string;
+            /** Device Secret */
+            device_secret: string;
+            /** Expires At */
+            expires_at: string;
+            /** Poll Seconds */
+            poll_seconds: number;
+            /** User Code */
+            user_code: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** DeviceRequestOut */
+        DeviceRequestOut: {
+            /** Address */
+            address: string | null;
+            /** Created At */
+            created_at: string;
+            /** Expires At */
+            expires_at: string;
+            /** Name */
+            name: string;
+            /** User Code */
+            user_code: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** DeviceTokenIn */
+        DeviceTokenIn: {
+            /** Device Secret */
+            device_secret: string;
+        };
+        /** DeviceTokenOut */
+        DeviceTokenOut: {
+            /** Handle */
+            handle: string | null;
+            /** Key Id */
+            key_id: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "denied" | "approved";
+            /** Token */
+            token: string | null;
         } & {
             [key: string]: unknown;
         };
@@ -1738,6 +2010,15 @@ export interface components {
             supported_revisions?: number[];
             /** Verified */
             verified: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        /** Facet */
+        Facet: {
+            /** Count */
+            count: number;
+            /** Value */
+            value: string;
         } & {
             [key: string]: unknown;
         };
@@ -2135,6 +2416,15 @@ export interface components {
             /** Stored */
             stored: boolean;
         };
+        /** MemoryFacetsOut */
+        MemoryFacetsOut: {
+            /** Kinds */
+            kinds: components["schemas"]["Facet"][];
+            /** Tags */
+            tags: components["schemas"]["Facet"][];
+        } & {
+            [key: string]: unknown;
+        };
         /** MemoryHistoryOut */
         MemoryHistoryOut: {
             memory: components["schemas"]["MemorySummary"];
@@ -2322,6 +2612,8 @@ export interface components {
             updated_at: string | null;
             /** Valid Until */
             valid_until: string | null;
+            /** Workspace Id */
+            workspace_id?: string;
             /** Writable */
             writable?: boolean;
         } & {
@@ -3416,6 +3708,14 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** SignOutIn */
+        SignOutIn: {
+            /**
+             * Devices
+             * @default false
+             */
+            devices: boolean;
+        };
         /** StageLatency */
         StageLatency: {
             /** P50 */
@@ -4360,6 +4660,186 @@ export interface operations {
             };
         };
     };
+    start_device_login_v1_auth_device_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceLoginIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceLoginOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_device_login_v1_auth_device_approve_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                memkit_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceCodeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deny_device_login_v1_auth_device_deny_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                memkit_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceCodeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    look_up_device_login_v1_auth_device_lookup_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                memkit_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceCodeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    collect_device_token_v1_auth_device_token_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceTokenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceTokenOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     login_v1_auth_login_post: {
         parameters: {
             query?: never;
@@ -4473,6 +4953,114 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PasswordChangeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_browser_sessions_v1_auth_sessions_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                memkit_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrowserSessionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_browser_session_v1_auth_sessions__browser_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
+            };
+            path: {
+                browser_id: string;
+            };
+            cookie?: {
+                memkit_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sign_out_others_v1_auth_sign_out_others_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                memkit_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignOutIn"];
             };
         };
         responses: {
@@ -5386,6 +5974,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemoryCreatedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    memory_facets_v1_memories_facets_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                memkit_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryFacetsOut"];
                 };
             };
             /** @description Validation Error */

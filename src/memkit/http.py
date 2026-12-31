@@ -56,6 +56,11 @@ def open_browser_session(
         ip=client_address(request),
         user_agent=request.headers.get("user-agent"),
     )
+    set_session_cookie(response, settings, token)
+
+
+def set_session_cookie(response: Response, settings: Settings, token: str) -> None:
+    """Hand the browser its session, for as long as the session itself lasts."""
     response.set_cookie(
         SESSION_COOKIE,
         token,
@@ -122,6 +127,17 @@ def _load(
         return principal_module.load(conn, user_id, auth_kind=auth_kind, workspace=workspace)
     except UnknownScope as exc:
         raise HTTPException(404, "unknown workspace") from exc
+
+
+def require_browser(principal: Principal = Depends(get_principal)) -> Principal:
+    """A person at the dashboard, not a key.
+
+    Letting something new in needs a password behind it. If a key could, one
+    that leaked could make itself a successor and outlive being revoked.
+    """
+    if principal.auth_kind != "session":
+        raise HTTPException(403, "sign in to the dashboard to do this")
+    return principal
 
 
 def require_admin(principal: Principal = Depends(get_principal)) -> Principal:

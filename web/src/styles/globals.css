@@ -1452,4 +1452,29 @@ body { background: var(--bg); font-size: 14px; }
   /* When they joined is the one thing a phone can do without. */
   .data-table.compact-table { min-width: 0; }
   .members-table th:nth-child(3), .members-table td:nth-child(3) { display: none; }
+  .devices-table th:nth-child(2), .devices-table td:nth-child(2),
+  .devices-table th:nth-child(3), .devices-table td:nth-child(3) { display: none; }
 }
+
+.device-code { margin: 0; font-size: 26px !important; letter-spacing: .08em; text-align: center; color: var(--ink) !important; }
+.device-facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: 12px; }
+.device-facts dt { color: var(--muted); }
+.device-facts dd { margin: 0; overflow-wrap: anywhere; }
+.page-header-sub { margin-top: 34px; }
+.page-header-sub h2 { margin: 0; font-size: 17px; letter-spacing: -.02em; }
+
+.find-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shadcn-command-item .find-text + span { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shadcn-command-item svg { flex: none; }
+.find-reach { width: 100%; min-height: 42px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 18px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
+.find-reach strong { color: var(--ink); font-weight: 600; }
+.find-reach span:last-child { text-decoration: underline; text-underline-offset: 3px; }
+.find-reach:focus-visible { outline: 2px solid var(--ink); outline-offset: -3px; }
+.filter-trigger { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; max-width: 260px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); font: inherit; font-size: 12px; cursor: pointer; }
+.filter-trigger > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filter-trigger svg { flex: none; }
+.filter-popover { width: 260px; padding: 0; overflow: hidden; }
+.filter-popover .shadcn-command-input-wrap { height: 44px; }
+.filter-popover .shadcn-command-item { min-height: 36px; }
+.filter-popover .shadcn-command-item svg { margin-left: auto; }
+.page-header .button { flex: none; white-space: nowrap; }

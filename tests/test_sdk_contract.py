@@ -74,6 +74,8 @@ def test_signing_in_and_joining_are_the_only_unauthenticated_v1_writes() -> None
         if method in {"post", "patch", "put", "delete"} and not operation.get("security")
     )
     assert open_writes == [
+        "/v1/auth/device",
+        "/v1/auth/device/token",
         "/v1/auth/login",
         "/v1/auth/logout",
         "/v1/invites/preview",

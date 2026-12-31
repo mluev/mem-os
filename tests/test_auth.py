@@ -317,7 +317,7 @@ class ApiKeyParsingTest(ApiTestCase):
 
     def test_a_key_is_listed_by_prefix_and_never_by_secret(self) -> None:
         """The listing has to identify a key well enough to revoke it, and no better."""
-        minted = self.client.post("/v1/api-keys", headers=self.auth, json={"name": "laptop"})
+        minted = self.client.post("/v1/api-keys", headers=self.login(), json={"name": "laptop"})
         self.assertEqual(minted.status_code, 201, minted.text)
         listed = self.client.get("/v1/api-keys", headers=self.auth).json()["items"]
         entry = next(item for item in listed if item["id"] == minted.json()["id"])

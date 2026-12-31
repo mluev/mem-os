@@ -63,6 +63,7 @@ from ..schemas import (
     ForgetIn,
     ForgetOut,
     MemoryCreatedOut,
+    MemoryFacetsOut,
     MemoryHistoryOut,
     MemoryIn,
     MemoryOut,
@@ -78,6 +79,9 @@ from ..schemas import (
     ReviewQueueOut,
     SearchIn,
 )
+
+# More than this and a filter is a search, which there already is.
+_MAX_FACET = 200
 
 _SORTABLE = {
     "updated_at": "m.updated_at",
@@ -407,7 +411,7 @@ def list_memories(
         params,
     ).fetchone()
     rows = conn.execute(
-        f"""SELECT m.*, sc.name AS scope_name, sc.slug AS scope_slug,
+        f"""SELECT m.*, sc.name AS scope_name, sc.slug AS scope_slug, sc.workspace_id,
                    sub.name AS subject_name, sub.slug AS subject_slug,
                    u.handle AS author_handle
               FROM memories m
@@ -424,6 +428,7 @@ def list_memories(
         item = _memory_summary(row)
         item.update(
             {
+                "workspace_id": str(row["workspace_id"]),
                 "scope_slug": row["scope_slug"],
                 "subject": row["subject_name"],
                 "subject_slug": row["subject_slug"],
@@ -443,6 +448,34 @@ def list_memories(
         "total": int(total_row["n"]) if total_row else 0,
         "limit": limit,
         "offset": offset,
+    }
+
+
+@router.get("/v1/memories/facets")
+def memory_facets(
+    principal: Principal = Depends(get_principal),
+    conn: psycopg.Connection = Depends(get_conn),
+) -> MemoryFacetsOut:
+    """The kinds and tags in use here, the most used first, for filling filters.
+
+    Both are free text, so nothing but the memories themselves can list them.
+    """
+    scopes = principal.scopes()
+
+    def counted(source: str) -> list[dict[str, Any]]:
+        return [
+            {"value": row["value"], "count": int(row["n"])}
+            for row in conn.execute(
+                f"""SELECT value, count(*) AS n FROM {source}
+                     WHERE m.scope_id = ANY(%s) AND m.status='active'
+                     GROUP BY value ORDER BY n DESC, value LIMIT %s""",
+                (scopes, _MAX_FACET),
+            )
+        ]
+
+    return {
+        "kinds": counted("(SELECT scope_id, status, kind AS value FROM memories) m"),
+        "tags": counted("memories m, jsonb_array_elements_text(m.tags) AS value"),
     }
 
 

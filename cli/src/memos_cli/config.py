@@ -33,7 +33,7 @@ def load():
     try:
         return validate(json.loads(path.read_text()))
     except (ValueError, OSError) as exc:
-        raise ClientError("Cannot read connections.json; repair it or run memos setup.") from exc
+        raise ClientError("Cannot read connections.json; repair it or run memos login.") from exc
 
 
 def validate(data):
@@ -84,6 +84,7 @@ def repository(cwd=None):
                 for key, kind in (
                     ("connection", str),
                     ("entity", str),
+                    ("workspace", str),
                     ("capture", bool),
                     ("recall", bool),
                 )
@@ -108,7 +109,12 @@ def legacy():
     return result
 
 
-def resolve(name=None, url=None, key=None):
+def selected():
+    """The saved connection this directory uses when none is named."""
+    return os.environ.get("MEMOS_CONNECTION") or repository().get("connection") or load()["default"]
+
+
+def resolve(name=None, url=None, key=None, workspace=None):
     data, repo = load(), repository()
     selected = (
         name or os.environ.get("MEMOS_CONNECTION") or repo.get("connection") or data.get("default")
@@ -129,6 +135,7 @@ def resolve(name=None, url=None, key=None):
         or os.environ.get("MEMKIT_API_KEY")
         or saved.get("key")
         or old.get("MEMKIT_API_KEY"),
+        workspace=workspace or os.environ.get("MEMOS_WORKSPACE") or repo.get("workspace"),
     )
     return saved
 

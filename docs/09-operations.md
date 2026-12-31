@@ -44,6 +44,13 @@ What changes for people:
 
 Schema v5 (decisions/0090) adds one empty table for invitations and changes no existing row. It is applied on start. An older binary refuses the new schema, so take a protected archive first, as for v4.
 
+## Upgrade from schema v5 to v6
+
+Schema v6 (decisions/0091) adds an empty table for device logins and one nullable column on `api_keys`. It changes no existing row, and every existing key keeps working. Two behaviours change:
+
+- `POST /v1/api-keys` needs a browser session. A script that used one key to make another gets `403`; use the dashboard's Devices page, `memos login`, or `memkit api-keys create` on the host.
+- The Claude Code hook matches a repository by name among personal projects only. A repository whose conversations belong to an organization needs `workspace = "<slug>"` in its `.memkit.toml`. Without it they stay personal.
+
 ## Opt-in switches (October 2026)
 
 All of these are off by default, passed through by `docker-compose.yml`, and reported by `GET /v1/admin/health` under `config`:

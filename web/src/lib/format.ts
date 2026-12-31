@@ -50,3 +50,26 @@ export function integer(value: number | null | undefined): string {
   if (value == null || !Number.isFinite(value)) return "—";
   return Math.round(value).toLocaleString();
 }
+
+/** "Chrome on macOS", which is what tells one browser from another in a list. */
+export function browserName(agent: string | null): string {
+  if (!agent) return "Unknown browser";
+  const find = (names: [RegExp, string][]) => names.find(([pattern]) => pattern.test(agent))?.[1];
+  // Edge and Opera also say Chrome, and Chrome also says Safari.
+  const browser = find([
+    [/Edg/, "Edge"],
+    [/OPR\//, "Opera"],
+    [/Firefox|FxiOS/, "Firefox"],
+    [/Chrome|CriOS/, "Chrome"],
+    [/Safari/, "Safari"],
+  ]);
+  const system = find([
+    [/iPhone|iPad/, "iOS"],
+    [/Android/, "Android"],
+    [/Mac OS X/, "macOS"],
+    [/Windows/, "Windows"],
+    [/Linux/, "Linux"],
+  ]);
+  if (!browser) return system ?? agent.slice(0, 60);
+  return system ? `${browser} on ${system}` : browser;
+}

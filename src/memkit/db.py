@@ -42,7 +42,7 @@ from psycopg_pool import ConnectionPool as _PsycopgPool
 
 logger = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 DDL_V1 = """
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
@@ -671,7 +671,39 @@ CREATE INDEX organization_invites_open ON organization_invites(organization_id, 
     WHERE accepted_at IS NULL AND revoked_at IS NULL;
 """
 
-MIGRATIONS: dict[int, str] = {1: DDL_V1, 2: DDL_V2, 3: DDL_V3, 4: DDL_V4, 5: DDL_V5}
+# v6: signing an agent in by approving it in a browser (decisions/0091). A key
+# made that way lapses after `idle_days` without use; NULL never does, which is
+# what every key made before this keeps.
+DDL_V6 = """
+CREATE TABLE device_logins (
+    id           uuid PRIMARY KEY,
+    secret_hash  text NOT NULL UNIQUE,
+    code_hash    text NOT NULL UNIQUE,
+    name         text NOT NULL CHECK (length(btrim(name)) BETWEEN 1 AND 200),
+    address      inet,
+    created_at   timestamptz NOT NULL DEFAULT now(),
+    expires_at   timestamptz NOT NULL,
+    approved_at  timestamptz,
+    approved_by  uuid REFERENCES users ON DELETE CASCADE,
+    denied_at    timestamptz,
+    claimed_at   timestamptz,
+    CHECK ((approved_at IS NULL) = (approved_by IS NULL)),
+    CHECK (approved_at IS NULL OR denied_at IS NULL),
+    CHECK (claimed_at IS NULL OR approved_at IS NOT NULL)
+);
+CREATE INDEX device_logins_expiry ON device_logins(expires_at);
+CREATE INDEX device_logins_approver ON device_logins(approved_by);
+ALTER TABLE api_keys ADD COLUMN idle_days integer CHECK (idle_days > 0);
+"""
+
+MIGRATIONS: dict[int, str] = {
+    1: DDL_V1,
+    2: DDL_V2,
+    3: DDL_V3,
+    4: DDL_V4,
+    5: DDL_V5,
+    6: DDL_V6,
+}
 MIGRATION_CHECKSUMS = {
     version: sha256(ddl.encode()).hexdigest() for version, ddl in MIGRATIONS.items()
 }

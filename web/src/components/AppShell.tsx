@@ -8,27 +8,19 @@ import {
   Sun,
   X,
 } from "lucide-react";
-import { Link, Outlet, useNavigate, useParams, useRouterState } from "@tanstack/react-router";
+import { Link, Outlet, useParams, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import type { Health, ReviewStats } from "../api/types";
 import { rememberTheme, savedTheme } from "../lib/theme";
 import { findWorkspace, sectionOf, workspaceLabel, workspacePath } from "../lib/workspaces";
 import { isWithin, screensFor } from "./navigation";
+import { CommandPalette } from "./CommandPalette";
 import { WorkspaceScope } from "./Session";
-import { signOut, useSession, useSwitchWorkspace, useWorkspace } from "./session-context";
-import { WorkspaceIcon, WorkspaceSwitcher } from "./WorkspaceSwitcher";
+import { signOut, useSession, useWorkspace } from "./session-context";
+import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 import {
   Button,
-  Command as CommandMenu,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  Dialog,
-  DialogContent,
-  DialogTitle,
   EmptyState,
   Tooltip,
   TooltipContent,
@@ -177,7 +169,7 @@ function AppShell() {
           </div>
           <div className="topbar-actions">
             <Button variant="secondary" className="command-button" onClick={() => setPalette(true)}>
-              <Command size={19} /> Jump or search <kbd>⌘K</kbd>
+              <Command size={19} /> Find anything <kbd>⌘K</kbd>
             </Button>
             <TooltipProvider delayDuration={250}>
               <Tooltip>
@@ -197,53 +189,5 @@ function AppShell() {
       </div>
       {palette ? <CommandPalette close={() => setPalette(false)} /> : null}
     </div>
-  );
-}
-
-function CommandPalette({ close }: { close: () => void }) {
-  const navigate = useNavigate();
-  const me = useSession();
-  const current = useWorkspace();
-  const switchTo = useSwitchWorkspace();
-  const others = me.workspaces.filter((one) => one.id !== current.id);
-  return (
-    <Dialog open onOpenChange={(open) => { if (!open) close(); }}>
-      <DialogContent className="command-palette" hideClose aria-describedby={undefined}>
-        <DialogTitle className="sr-only">Go to a screen or workspace</DialogTitle>
-        <CommandMenu>
-          <CommandInput autoFocus placeholder="Go to a screen or workspace…" />
-          <CommandList>
-            <CommandEmpty>Nothing by that name.</CommandEmpty>
-            <CommandGroup heading={workspaceLabel(current)}>
-              {screensFor(me, current).map((screen) => (
-                <CommandItem
-                  key={screen.section}
-                  value={screen.label}
-                  onSelect={() => {
-                    void navigate({ to: screen.to, params: { workspace: workspacePath(current) } });
-                    close();
-                  }}
-                >
-                  <screen.icon size={17} />{screen.label}<span>↵</span>
-                </CommandItem>
-              ))}
-            </CommandGroup>
-            {others.length ? (
-              <CommandGroup heading="Switch workspace">
-                {others.map((one) => (
-                  <CommandItem
-                    key={one.id}
-                    value={`${workspaceLabel(one)} ${one.slug}`}
-                    onSelect={() => { switchTo(one); close(); }}
-                  >
-                    <WorkspaceIcon workspace={one} size={17} />{workspaceLabel(one)}<span>↵</span>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            ) : null}
-          </CommandList>
-        </CommandMenu>
-      </DialogContent>
-    </Dialog>
   );
 }

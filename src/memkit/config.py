@@ -78,7 +78,8 @@ class Settings(BaseSettings):
     # Dashboard sessions. Secure is on by default because the deployment target
     # terminates TLS in front of the app; a plain local HTTP run turns it off.
     cookie_secure: bool = True
-    session_ttl_days: int = 14
+    # Renewed on every visit, so somebody who comes back within it is not asked again.
+    session_ttl_days: int = 30
 
     qdrant_url: str = "http://127.0.0.1:6333"
 

@@ -10,7 +10,7 @@ Requires Python 3.11 or newer. From this checkout:
 
 ```sh
 uv tool install ./cli
-memos setup --url https://memory.example.com
+memos login --url https://memory.example.com
 memos agents install claude hermes codex
 memos status
 ```
@@ -19,8 +19,12 @@ For a built release, install its `memos_cli-*.whl` with `uv tool install` or
 `pipx install`. The CLI depends only on HTTPX and PyYAML, plus their small
 dependencies. It does not install the `memkit` server package.
 
-Setup asks for your handle and password, creates a device API key, and discards
-the login session. For automation use `--handle alice --password-file /path/to/file`
+`memos login` opens your browser, where you check a short code and approve this
+machine. It then saves a key of its own, which lapses after 90 days without use;
+`memos logout` revokes it. Agents use `memos login --start`, pass the link on,
+and collect with `memos login --finish`.
+
+Without a browser, `memos setup` takes a key or a password. Use `--handle alice --password-file /path/to/file`
 or `--api-key-file /path/to/key`; `-` reads the secret from stdin. Avoid placing
 credentials in command arguments. Existing `~/.config/memkit/client.env` and
 `~/.memkit` settings are imported without deleting the originals.
@@ -69,16 +73,19 @@ Repository settings live in `.memkit.toml` and are discovered up to the Git root
 ```toml
 [memkit]
 connection = "work"
+workspace = "acme"
 entity = "project-slug"
 capture = true
 recall = true
 ```
 
-Omit `entity` for private explicit saves. Scope controls who can read a fact;
+`workspace` names the organization the repository belongs to: captured
+conversations go there and recall searches only there. `--in WORKSPACE` and
+`MEMOS_WORKSPACE` override it. Omit both it and `entity` for private saves. Scope controls who can read a fact;
 subject only identifies whom it concerns. Explicitly configured scopes are sent
 for server authorization; a forbidden destination fails without saving privately.
-Implicit repository-alias discovery still falls back to private when no writable
-match exists. Shared writes may be pending review while already retrievable.
+Without either, a repository is matched by name among your personal projects
+only, and is private when none matches. Shared writes may be pending review while already retrievable.
 
 ## Complete API access and automation
 
@@ -107,7 +114,7 @@ literal value `--json`.
 Terminal output is readable text; redirected output is JSON. Force a format
 with `--json` or a trailing `--text` (or place `--text` before the command).
 `--text VALUE` on a memory command is its text field. Global options also
-include `--connection`, `--url`, and `--timeout` (default 15 seconds).
+include `--connection`, `--url`, `--in`, and `--timeout` (default 15 seconds).
 
 JSON success is `{"ok":true,"data":...}`. Failure is
 `{"ok":false,"error":{"code":"...","message":"...","status":...}}`.

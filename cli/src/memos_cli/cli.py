@@ -5,7 +5,7 @@ import math
 import socket
 import sys
 
-from . import __version__, config, registry
+from . import __version__, config, login, registry
 from .api_commands import execute
 from .arguments import (
     globals_parser,
@@ -22,7 +22,7 @@ from .output import emit
 
 
 def connect(options, *, authenticated=True):
-    saved = config.resolve(options.connection, options.url)
+    saved = config.resolve(options.connection, options.url, workspace=options.workspace)
     return open_connection(
         saved, timeout=options.timeout, authenticated=authenticated, factory=Client
     )
@@ -44,12 +44,18 @@ def setup(args, options):
     connection = {**previous, "url": url, "key": key}
     if url != previous.get("url"):
         connection.pop("server", None)
+    connection.pop("workspace", None)
     client = open_connection(
         connection, timeout=options.timeout, authenticated=bool(key), factory=Client
     )
     minted_id = None
     try:
-        if not key or args.handle or args.password_file:
+        if not key and interactive and not (args.handle or args.password_file):
+            pending = login.begin(client)
+            login.finish(client, pending, args.name)
+            saved = config.load()["connections"][args.name]
+            key, minted_id = saved["key"], saved["key_id"]
+        elif not key or args.handle or args.password_file:
             handle = args.handle or (input("Your handle: ").strip() if interactive else None)
             password = (
                 read_value("-" if args.password_file == "-" else "@" + args.password_file).strip()
@@ -58,7 +64,8 @@ def setup(args, options):
             )
             if not handle or not password:
                 raise ClientError(
-                    "Provide --api-key-file, or --handle and --password-file for noninteractive setup."
+                    "Run memos login --start first, or provide --api-key-file, or --handle and"
+                    " --password-file, for noninteractive setup."
                 )
             client.http.headers.pop("X-API-Key", None)
             client.post("/v1/auth/login", {"handle": handle, "password": password})
@@ -124,6 +131,10 @@ def dispatch(args, options):
         return api(args, options)
     if args.handler == "setup":
         return setup(args, options)
+    if args.handler == "login":
+        return login.login(args, options, Client)
+    if args.handler == "logout":
+        return login.logout(args, options, Client)
     if args.handler == "commands":
         document = registry.spec()
         return {

@@ -78,6 +78,7 @@ Browse instead of searching with `memories list`. It pages with `--limit` and
 ```bash
 memos memories list --review-status pending --scope mem-os --json
 memos memories list --tag billing --sort updated_at --order desc --limit 20 --json
+memos memories facets --json
 ```
 
 ## Citations and evidence

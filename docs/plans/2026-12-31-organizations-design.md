@@ -1,6 +1,6 @@
 # Organizations, workspace switching and agent login
 
-Status: approved 31 December 2026. Steps 1 and 2 are built.
+Status: approved 31 December 2026. All four steps are built.
 
 ## Goal
 

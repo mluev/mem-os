@@ -18,14 +18,15 @@ A scope or subject is a slug, an entity id, or `workspace/slug`. A slug that exi
 
 ## Groups
 
-- auth: login, logout, `GET /v1/auth/me` (principal, scopes, and which are writable), password change;
+- auth: login, logout, `GET /v1/auth/me` (principal, scopes, and which are writable; renews a browser's cookie), password change;
+- devices (decisions/0091): `POST /v1/auth/device` and `/v1/auth/device/token` start and collect a login without a credential; `lookup`, `approve` and `deny` answer one by its short code; `GET` and `DELETE /v1/auth/sessions` list and end browser sessions, and `POST /v1/auth/sign-out-others` ends the rest. All but the first two need a browser session, never a key;
 - users: list, create, patch (display name, role, disabled). Creating and patching are administrator-only, and the last enabled administrator cannot be disabled. Listing is not: shared memory is unusable if you cannot see who your colleagues are. It returns the people the caller shares an organization with; an administrator also sees every account. Email and key activity are shown only to the person and to an administrator;
-- api-keys: list, create, revoke. Only the person a key belongs to can create it, because it opens everything they can reach; an administrator may revoke any. The secret is returned once;
+- api-keys: list, create, revoke. Only the person a key belongs to can create it, from a browser session, because it opens everything they can reach; an administrator may revoke any. The secret is returned once;
 - organizations: `POST /v1/organizations` (the creator owns it), `GET /v1/organizations/{slug or id}/members`, `PATCH` and `DELETE …/members/{user_id}`, and `GET`, `POST` and `DELETE …/invites`. Members see who else is in; only owners change roles, remove people or invite, and anyone may remove themselves. The last owner cannot leave or be demoted (`409`). Renaming is `PATCH /v1/entities/{id}`;
 - invites (decisions/0090): `POST /v1/invites/preview` says what a link opens, `/accept` joins with the caller's account, and `/register` creates an account and joins. The secret travels only in the body, and an unusable link is `404`;
 - entities: list, create, get, patch, archive, aliases, members, `POST /v1/entities/resolve` (a conversational name to an entity), and `GET /v1/entities/{slug}/profile` (what the caller's workspaces know *about* this entity, and what lives *in* its scope). An entity is created in the selected workspace. Only an owner of it or of its organization changes who can see it;
 - evidence: `POST /v1/evidence/events`, `POST /v1/evidence/events:batch` (up to 100), session close;
-- memory: create, patch, archive, restore, review, list, get, sources, history, `POST /v1/memories/search`, `POST /v1/memories/forget` (by request or ids, dry run by default), retrieval runs, and scoped feedback;
+- memory: create, patch, archive, restore, review, list, get, `GET /v1/memories/facets` (kinds and tags in use), sources, history, `POST /v1/memories/search`, `POST /v1/memories/forget` (by request or ids, dry run by default), retrieval runs, and scoped feedback;
 - dreaming: `POST /v1/dream` queues a link-and-infer pass over one writable scope (decisions/0078); a dry run unless `dry_run` is false, and refused when no judge model is configured;
 - review: `GET /v1/review` — pending memories, unresolved mentions, conflicts, failed jobs, and budget warnings in one queue, because they share one question;
 - attention: `POST /v1/attention/{id}/resolve` — link an unresolved name to an entity (which also teaches the alias, so the same name resolves by itself next time) or dismiss it;

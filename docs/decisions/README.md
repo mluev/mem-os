@@ -105,3 +105,4 @@ No entry restates a measured value; it links an anchor. `Status` and
 | [0088](0088-benchmark-protocol-v2.md) | Benchmark protocol v2: own-scope search, reuse, stratified samples, paired tests | accepted |
 | [0089](0089-workspaces-are-root-entities.md) | A workspace is a root entity, and nothing crosses between workspaces | accepted |
 | [0090](0090-invitation-links.md) | An organization is joined by a single-use link its owner sends | accepted |
+| [0091](0091-device-login.md) | A machine is signed in by approving it in the browser | accepted |

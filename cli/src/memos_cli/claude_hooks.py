@@ -139,6 +139,7 @@ class Repo(NamedTuple):
     entity: str | None
     capture: bool
     recall: bool
+    workspace: str | None = None
 
 
 def _client(*, timeout: float = PROFILE_TIMEOUT) -> Any:
@@ -190,15 +191,19 @@ def repo_settings(cwd: Path | str) -> Repo:
         if (directory / ".git").exists():
             root = directory
             break
-    entity = section.get("entity")
     return Repo(
         root=root,
         name=root.name or start.name,
-        entity=entity.strip() if isinstance(entity, str) and entity.strip() else None,
+        entity=_named(section.get("entity")),
+        workspace=_named(os.environ.get("MEMOS_WORKSPACE")) or _named(section.get("workspace")),
         capture=bool(section.get("capture", True)),
         recall=bool(section.get("recall", getattr(remote, "RECALL_DEFAULT", False)))
         or os.environ.get("MEMKIT_RECALL") == "1",
     )
+
+
+def _named(value: Any) -> str | None:
+    return (value.strip() or None) if isinstance(value, str) else None
 
 
 def _read_config(path: Path) -> dict[str, Any]:
@@ -241,6 +246,11 @@ def entity_cache(client: Any, session_id: str) -> list[dict[str, Any]]:
             "name": str(item.get("name") or ""),
             "aliases": [str(alias) for alias in (item.get("aliases") or []) if alias],
             "writable": bool(item.get("writable")),
+            "workspace_id": str(item.get("workspace_id") or ""),
+            # The root of the caller's own workspace, which holds nobody else's.
+            "own": item.get("kind") == "user"
+            and bool(item.get("writable"))
+            and item.get("id") == item.get("workspace_id"),
         }
         for item in (payload.get("items") or [])
         if item.get("slug")
@@ -264,9 +274,16 @@ def resolve_scope(repo: Repo, entities: list[dict[str, Any]]) -> str | None:
     # what `memkit import-claude-code` does with the same transcripts. A hook
     # that skipped this would file live sessions somewhere other than the
     # backfill of the very same conversations.
+    #
+    # Only among the person's own projects, unless the repository names a
+    # workspace. Anybody in any organization can name a project after a public
+    # repository, and must not start receiving its conversations by doing so.
     wanted = repo.name.casefold()
+    personal = {entity["workspace_id"] for entity in entities if entity.get("own")}
     for entity in entities:
         if not entity["writable"]:
+            continue
+        if not repo.workspace and entity.get("workspace_id") not in personal:
             continue
         names = [entity["slug"], entity["name"], *entity["aliases"]]
         if any(name.casefold() == wanted for name in names):
@@ -303,6 +320,7 @@ def session_start() -> None:
         )
         or {}
     )
+    client.select_workspace(repo.workspace)
     scope = resolve_scope(repo, entity_cache(client, str(hook.get("session_id") or "")))
     block = render_context(profile, repo, scope)
     if block:
@@ -353,6 +371,11 @@ def _scope_line(repo: Repo, scope: str | None) -> str:
         return (
             f'Scope: facts from this session are saved to "{scope}", visible to '
             "everyone in it, and start unconfirmed in that team's review queue."
+        )
+    if repo.workspace and repo.workspace != "personal":
+        return (
+            f'Scope: facts from this session are saved to the "{repo.workspace}" workspace, '
+            "visible to everyone in it."
         )
     return "Scope: facts from this session are private to you."
 
@@ -426,6 +449,7 @@ def capture(*, close: bool) -> None:
     if client is None or not session_id:
         return
     repo = repo_settings(hook.get("cwd") or os.getcwd())
+    client.select_workspace(repo.workspace)
     transcript = Path(str(hook.get("transcript_path") or "")).expanduser()
     if repo.capture and str(transcript) and transcript.is_file():
         _flush(client, transcript, session_id, repo, Path(hook.get("cwd") or ".").name)
@@ -448,7 +472,7 @@ def _flush(client: Any, transcript: Path, session_id: str, repo: Repo, workspace
                 client,
                 events,
                 timeout=max(0.1, deadline - time.monotonic()),
-                private_fallback=repo.entity is None,
+                private_fallback=repo.entity is None and repo.workspace is None,
             )
         _write_cursor(cursor_file, offset)
         if offset >= transcript.stat().st_size:
@@ -565,6 +589,7 @@ def recall() -> None:
     client = _client(timeout=RECALL_TIMEOUT)
     if client is None:
         return
+    client.select_workspace(repo.workspace)
     session_id = str(hook.get("session_id") or "")
     prompt = str(hook.get("prompt") or "")
     if not recall_reason(prompt, _aliases(entity_cache(client, session_id))):

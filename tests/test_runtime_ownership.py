@@ -262,7 +262,14 @@ with maintenance.exclusive(conn):
         assert process.stdout.readline().strip() == "mutation-open"
         process.kill()
         process.communicate(timeout=5)
-        # PostgreSQL releases the killed process's session gate and transaction.
+        # PostgreSQL releases the killed process's session gate and transaction,
+        # once it notices that the connection is gone.
+        deadline = time.monotonic() + 5
+        while conn.execute(
+            "SELECT count(*) AS n FROM pg_locks WHERE locktype='advisory' AND pid<>pg_backend_pid()"
+        ).fetchone()["n"]:
+            assert time.monotonic() < deadline, "the dead process still holds its locks"
+            time.sleep(0.02)
         with maintenance.exclusive(conn):
             assert (
                 conn.execute(

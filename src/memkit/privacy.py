@@ -40,7 +40,7 @@ EXPORT_FORMAT = "memkit-user-export-v2"
 # Never leave the database. Password and key hashes are still credentials: an
 # offline attack on the export is an attack on the account.
 USER_PUBLIC_COLUMNS = "id,handle,display_name,email,role,created_at,disabled_at"
-API_KEY_PUBLIC_COLUMNS = "id,user_id,name,key_prefix,created_at,last_used_at,revoked_at"
+API_KEY_PUBLIC_COLUMNS = "id,user_id,name,key_prefix,created_at,last_used_at,revoked_at,idle_days"
 
 
 class ErasureCleanupPending(RuntimeError):
@@ -462,6 +462,7 @@ def _erase_database(
         conn.execute("DELETE FROM retrieval_runs WHERE user_id=%s", (user_id,))
         conn.execute("DELETE FROM api_keys WHERE user_id=%s", (user_id,))
         conn.execute("DELETE FROM auth_sessions WHERE user_id=%s", (user_id,))
+        conn.execute("DELETE FROM device_logins WHERE approved_by=%s", (user_id,))
         # Undelivered index work for rows that no longer exist would otherwise
         # be retried until it exhausts its attempts.
         conn.execute(

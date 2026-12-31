@@ -43,9 +43,12 @@ export type Stats<T = Record<string, unknown>> = Pick<Schema["MemoryStatsOut"], 
 export type Entities = Schema["EntitiesOut"];
 export type Users = Schema["UsersOut"];
 export type ApiKeys = Schema["ApiKeysOut"];
+export type BrowserSessions = Schema["BrowserSessionsOut"];
+export type DeviceRequest = Schema["DeviceRequestOut"];
 export type KeyCreated = Schema["KeyCreatedOut"];
 export type MemoryCreated = Schema["MemoryCreatedOut"];
 export type MemoryDetail = Schema["MemoryOut"];
+export type MemoryFacets = Schema["MemoryFacetsOut"];
 export type MemoryPage = Schema["MemoryPageOut"];
 export type SessionsPage = Schema["SessionsOut"];
 export type RetrievalRuns = Schema["RetrievalRunsOut"];

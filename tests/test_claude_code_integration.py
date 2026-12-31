@@ -108,6 +108,26 @@ class _Stdin:
         return self._text
 
 
+MINE = [
+    {
+        "id": "alice-id",
+        "workspace_id": "alice-id",
+        "kind": "user",
+        "slug": "alice",
+        "name": "Alice",
+        "writable": True,
+    },
+    {
+        "id": "mem-os-id",
+        "workspace_id": "alice-id",
+        "kind": "project",
+        "slug": "mem-os",
+        "name": "Mem OS",
+        "writable": True,
+    },
+]
+
+
 class FakeClient:
     """A remote.Client stand-in. Routes are dicts, callables, or exceptions."""
 
@@ -129,6 +149,9 @@ class FakeClient:
         if callable(answer):
             return answer(body)
         return answer or {}
+
+    def select_workspace(self, workspace) -> None:
+        self.workspace = workspace
 
     def paths(self) -> list[str]:
         return [path for _method, path, _body in self.calls]
@@ -253,7 +276,7 @@ class SkillContractTest(unittest.TestCase):
             self.assertTrue(lines, f"the skill shows no {command} example")
             for line in lines:
                 for flag in re.findall(r"--([a-z][a-z-]*)", line):
-                    if flag in {"json", "data", "help", "connection", "url", "timeout"}:
+                    if flag in {"json", "data", "help", "connection", "url", "timeout", "in"}:
                         continue
                     self.assertIn(flag.replace("-", "_"), model.model_fields, f"{command} --{flag}")
         for batch in re.findall(r"```json\n(.*?)```", self.everything, re.DOTALL):
@@ -374,10 +397,14 @@ class RepoConfigTest(HookTestCase):
 
 class ScopeResolutionTest(HookTestCase):
     ENTITIES: ClassVar[list[dict]] = [
+        {"slug": "alice", "name": "Alice", "aliases": [], "writable": True, "own": True},
         {"slug": "mem-os", "name": "Mem OS", "aliases": ["memkit"], "writable": True},
         {"slug": "secret-lab", "name": "Secret Lab", "aliases": [], "writable": False},
         {"slug": "sasha", "name": "Sasha", "aliases": [], "writable": False},
+        {"slug": "dotfiles", "name": "Theirs", "aliases": [], "writable": True},
     ]
+    for _entity in ENTITIES:
+        _entity["workspace_id"] = "rival" if _entity["slug"] == "dotfiles" else "personal"
 
     def repo(self, **kwargs) -> object:
         defaults = {
@@ -411,6 +438,11 @@ class ScopeResolutionTest(HookTestCase):
 
     def test_an_unknown_repository_name_is_private(self) -> None:
         self.assertIsNone(self.hooks.resolve_scope(self.repo(name="unrelated"), self.ENTITIES))
+
+    def test_an_organizations_project_cannot_claim_a_repository_by_its_name(self) -> None:
+        self.assertIsNone(self.hooks.resolve_scope(self.repo(name="dotfiles"), self.ENTITIES))
+        chosen = self.repo(name="dotfiles", workspace="rival")
+        self.assertEqual(self.hooks.resolve_scope(chosen, self.ENTITIES), "dotfiles")
 
     def test_the_entity_list_is_cached_for_the_session(self) -> None:
         client = FakeClient({"/v1/entities": {"items": self.ENTITIES}})
@@ -449,9 +481,7 @@ class SessionStartTest(HookTestCase):
         return FakeClient(
             {
                 "/v1/profiles/render": self.PROFILE,
-                "/v1/entities": {
-                    "items": [{"slug": "mem-os", "name": "Mem OS", "aliases": [], "writable": True}]
-                },
+                "/v1/entities": {"items": MINE},
             }
         )
 
@@ -667,9 +697,7 @@ class CaptureTest(HookTestCase):
         (repo / ".memkit.toml").write_text('[memkit]\nentity = "mem-os"\n')
         client = FakeClient(
             {
-                "/v1/entities": {
-                    "items": [{"slug": "mem-os", "name": "Mem OS", "aliases": [], "writable": True}]
-                },
+                "/v1/entities": {"items": MINE},
                 "/v1/evidence/events:batch": {"count": 1},
                 "/v1/sessions/cc-session-1/close": {"status": "queued"},
             }
@@ -693,9 +721,7 @@ class CaptureTest(HookTestCase):
 
         client = FakeClient(
             {
-                "/v1/entities": {
-                    "items": [{"slug": "mem-os", "name": "Mem OS", "aliases": [], "writable": True}]
-                },
+                "/v1/entities": {"items": MINE},
                 "/v1/evidence/events:batch": batch,
             }
         )

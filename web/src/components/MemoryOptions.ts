@@ -3,16 +3,15 @@
  * is, which spaces they can read and write, which entities a fact can be
  * about, and which kinds actually occur in this store.
  *
- * Kinds are free-form on the server, so there is no enumeration endpoint to
- * ask. The kind filter is built from the kinds the store has really used
- * (grouped statistics over the last year) plus whatever the current URL and
- * the loaded page mention, so a shared link filtering on a rare kind still
- * shows that kind as selected instead of silently falling back to "any".
+ * Kinds and tags are free-form, so the service lists the ones in use. Whatever
+ * the current URL and the loaded page mention is added, so a shared link
+ * filtering on a rare kind still shows that kind as selected instead of
+ * silently falling back to "any".
  */
 
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
-import type { Entity, Entities, Me, Scope, MemoryStats } from "../api/types";
+import type { Entity, Entities, Me, MemoryFacets, Scope } from "../api/types";
 
 export interface Option {
   value: string;
@@ -48,6 +47,8 @@ export interface MemoryOptions {
   /** Everything a fact can be *about*, including teammates. */
   entities: Entity[];
   kinds: string[];
+  /** Tags in use, the most used first. */
+  tags: string[];
   isLoading: boolean;
 }
 
@@ -58,15 +59,15 @@ export function useMemoryOptions(extraKinds: readonly string[] = []): MemoryOpti
     queryFn: () => api<Entities>("/v1/entities"),
     staleTime: 60_000,
   });
-  const kinds = useQuery({
-    queryKey: ["stats", "memories", "kind"],
-    queryFn: () =>
-      api<MemoryStats>("/v1/admin/stats/memories?days=365&group_by=kind"),
+  // Under "memories", so adding or retagging one refreshes the filters too.
+  const facets = useQuery({
+    queryKey: ["memories", "facets"],
+    queryFn: () => api<MemoryFacets>("/v1/memories/facets"),
     staleTime: 60_000,
   });
 
   const scopes = me.data?.scopes ?? [];
-  const observed = (kinds.data?.series ?? []).map((point) => point.key);
+  const observed = (facets.data?.kinds ?? []).map((kind) => kind.value);
   return {
     me: me.data,
     scopes,
@@ -79,6 +80,7 @@ export function useMemoryOptions(extraKinds: readonly string[] = []): MemoryOpti
     kinds: [...new Set([...observed, ...extraKinds].filter(Boolean))].sort((left, right) =>
       left.localeCompare(right),
     ),
+    tags: (facets.data?.tags ?? []).map((tag) => tag.value),
     isLoading: me.isLoading || entities.isLoading,
   };
 }

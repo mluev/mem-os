@@ -27,7 +27,7 @@ export const SCREENS = [
   { section: "/feedback", to: "/w/$workspace/feedback", label: "Feedback", icon: ThumbsUp },
   { section: "/judge-runs", to: "/w/$workspace/judge-runs", label: "Judge runs", icon: BookOpen },
   { section: "/ops", to: "/w/$workspace/ops", label: "Operations", icon: TerminalSquare },
-  { section: "/keys", to: "/w/$workspace/keys", label: "API keys", icon: KeyRound },
+  { section: "/keys", to: "/w/$workspace/keys", label: "Devices", icon: KeyRound },
   { section: "/accounts", to: "/w/$workspace/accounts", label: "Accounts", icon: ShieldCheck, only: "administrator" },
 ] as const;
 

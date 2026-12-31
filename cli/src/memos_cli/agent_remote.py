@@ -17,6 +17,8 @@ def connect(*, timeout=3):
     settings = resolve()
     if not settings.get("url") or not settings.get("key"):
         return None
+    # The hook chooses per request: a profile is about the person, everywhere.
+    settings["workspace"] = None
     return open_connection(settings, timeout=timeout)
 
 
