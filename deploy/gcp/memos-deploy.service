@@ -1,0 +1,10 @@
+[Unit]
+Description=Deploy the newest Mem OS commit on master that passed CI
+Requires=docker.service
+Wants=network-online.target
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+StateDirectory=memos-deploy
+ExecStart=/opt/mem-os/deploy/gcp/memos-deploy.sh

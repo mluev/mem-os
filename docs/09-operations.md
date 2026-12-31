@@ -70,6 +70,26 @@ All of these are off by default, passed through by `docker-compose.yml`, and rep
 
 `MEMKIT_TRUSTED_PROXIES` names the peers whose `X-Forwarded-For` and `X-Forwarded-Proto` are believed. It defaults to loopback, and the Docker image sets loopback plus the private ranges, because a container's proxy connects from a Docker network. Set it to the proxy's address if untrusted machines can reach the app over a private network. Trusting everyone is refused: the login limiter counts per client address.
 
+## Automatic deployment on the single VM
+
+A push to `master` reaches production by itself once its CI passes. `memos-deploy.timer` on the VM looks every two minutes; GitHub holds no key to the VM and no port is opened for it. For each new commit `deploy/gcp/memos-deploy.sh`:
+
+1. waits until the `ci` and `memos-cli` runs of that push both succeed, and never deploys a commit where one failed;
+2. builds the image while the old version keeps serving, then takes a backup;
+3. starts the new version and waits until it is healthy, which is a short interruption;
+4. otherwise returns to the previous version and does not try that commit again. If the new version had already upgraded the schema, the previous one refuses to start: fix forward or restore the backup.
+
+It refuses a `master` that does not contain the running commit, because an older version cannot open a newer schema. Anybody who can push to `master` can therefore change production; protect that branch if more people get write access.
+
+Install it once, from a checkout at `/opt/mem-os`:
+
+```sh
+sudo cp deploy/gcp/memos-deploy.service deploy/gcp/memos-deploy.timer /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now memos-deploy.timer
+```
+
+`journalctl -u memos-deploy -n 50` shows what it did, `sudo systemctl start memos-deploy` looks at once, and `sudo systemctl disable --now memos-deploy.timer` stops it. A changed unit file has to be copied again, and a changed `Caddyfile` needs `docker compose restart caddy`.
+
 ## Routine operation
 
 - Backups: `memkit backup create`, `list`, `verify <archive>`, and `prune`. Verification checks the checksum when supplied and fully decodes the archive; a successful isolated restore drill provides stronger evidence. Protected pre-migration backups are not pruned. Schedule backups and off-host copying through your existing operator tooling.
