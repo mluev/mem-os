@@ -47,9 +47,11 @@ COPY eval/ ./eval/
 COPY --from=web /src/memkit/web_dist ./src/memkit/web_dist
 RUN uv sync --locked --no-dev
 
+# /app stays root's: the service only reads it, and a chown would store the
+# whole environment a second time and take minutes on a small VM.
 RUN useradd --create-home --uid 10001 memkit \
  && mkdir -p /models /data /backups /exports \
- && chown -R memkit:memkit /models /data /backups /exports /app
+ && chown -R memkit:memkit /models /data /backups /exports
 USER memkit
 
 EXPOSE 8077
