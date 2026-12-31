@@ -55,13 +55,15 @@ const NAV = [
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const client = useQueryClient();
+  const [signedOut, setSignedOut] = useState(false);
   const me = useQuery({
     queryKey: ["me"],
     queryFn: () => api<Me>("/v1/auth/me"),
+    // A refusal empties the cache below, and an emptied cache would ask again.
+    enabled: !signedOut,
     retry: false,
     staleTime: 60_000,
   });
-  const [signedOut, setSignedOut] = useState(false);
   useEffect(() => {
     const locked = () => {
       setSignedOut(true);

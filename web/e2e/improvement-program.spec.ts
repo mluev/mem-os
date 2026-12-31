@@ -111,6 +111,21 @@ test("does not reuse one person's memory cache after another person signs in", a
   expect(reads).toBe(2);
 });
 
+test("offers the sign-in form to somebody who is signed out, asking who they are once", async ({ page }) => {
+  let checks = 0;
+  await mockApi(page, async (route, path) => {
+    if (path !== "/v1/auth/me") return false;
+    checks += 1;
+    await route.fulfill({ status: 401, json: { detail: "authentication required" } });
+    return true;
+  });
+  await page.goto("/ui/");
+  await expect(page.getByRole("button", { name: "Open dashboard" })).toBeVisible();
+  await page.waitForTimeout(500);
+  // Two in development, where React mounts twice. It used to ask without end.
+  expect(checks).toBeLessThanOrEqual(2);
+});
+
 test("restores a review item when its revision changed", async ({ page }) => {
   let decision: unknown;
   await mockApi(page, async (route, path) => {
