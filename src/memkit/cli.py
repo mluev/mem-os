@@ -97,7 +97,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
         port=settings.port,
         reload=bool(args.reload),
         proxy_headers=True,
-        forwarded_allow_ips="*",
+        forwarded_allow_ips=settings.trusted_proxies,
     )
     return 0
 

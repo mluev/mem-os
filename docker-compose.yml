@@ -1,5 +1,6 @@
 # Coolify deploys this file. Only `app` gets a domain; Postgres and Qdrant stay
-# on the internal network, which is why neither publishes a port.
+# on the internal network, which is why neither publishes a port. `app` publishes
+# one on the host's loopback, for `curl` and SSH tunnels.
 services:
   app:
     build: .
@@ -39,8 +40,10 @@ services:
       - models:/models
       - backups:/backups
       - exports:/exports
+    # Loopback only. The proxy reaches the app over the Compose network; a port
+    # on every interface would let anyone skip its TLS.
     ports:
-      - "8077:8077"
+      - "127.0.0.1:8077:8077"
 
   postgres:
     image: postgres:16

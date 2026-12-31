@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import stat
 import sys
+from ipaddress import ip_network
 from pathlib import Path
 from typing import Literal
 
@@ -100,6 +101,11 @@ class Settings(BaseSettings):
     cors_origins: list[str] = []
     expose_docs: bool = True
     allow_remote: bool = False
+    # Peers whose X-Forwarded-* headers are believed: addresses or networks,
+    # comma-separated. The login limiter counts per client address, so trusting
+    # everyone lets a caller dodge it by inventing one. The image adds the
+    # private ranges a container's proxy connects from.
+    trusted_proxies: str = "127.0.0.1,::1"
     export_dir: Path = DEFAULT_DATA_DIR / "exports"
     backup_dir: Path = DEFAULT_DATA_DIR / "backups"
 
@@ -112,6 +118,17 @@ class Settings(BaseSettings):
     # Extractor prompt version; empty means prompts.DEFAULT_VERSION. Naming an
     # older version is how a prompt change is rolled back without a deploy.
     prompt_version: str = ""
+
+    @field_validator("trusted_proxies")
+    @classmethod
+    def known_proxies(cls, value: str) -> str:
+        # uvicorn keeps an entry it cannot parse as a name that never matches,
+        # and reads "*" as everyone. Neither should be possible by accident.
+        entries = [item.strip() for item in value.split(",") if item.strip()]
+        for entry in entries:
+            if ip_network(entry).prefixlen == 0:
+                raise ValueError(f"trusted proxy {entry!r} would trust every address")
+        return ",".join(entries)
 
     @field_validator("prompt_version")
     @classmethod

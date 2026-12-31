@@ -32,6 +32,8 @@ ENV UV_COMPILE_BYTECODE=1 \
     # The embedding model is ~2 GB; a volume here keeps it across redeploys.
     HF_HOME=/models \
     MEMKIT_HOST=0.0.0.0 \
+    # The proxy arrives from a Docker network, whose address is not known ahead.
+    MEMKIT_TRUSTED_PROXIES=127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7 \
     MEMKIT_BACKUP_DIR=/backups \
     MEMKIT_EXPORT_DIR=/exports \
     MEMKIT_EMBED_DEVICE=cpu \
