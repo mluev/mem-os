@@ -8,6 +8,10 @@ from pathlib import Path
 
 from .errors import ClientError
 
+# Used by login and setup when nothing names a server, so nobody is asked for
+# one. It is never a fallback for a key that came without an address.
+DEFAULT_URL = "https://memos.nots.bot"
+
 
 def config_dir():
     return Path(os.environ.get("MEMOS_CONFIG_DIR", "~/.config/memkit")).expanduser()

@@ -5,40 +5,102 @@ account, access or data, or when they ask you to operate a hosted server.
 Everything here acts on real accounts and data, so run it only on request. Show
 the user what a destructive command will do before running it.
 
-## Connect
+## Get access
 
-Install the CLI either from a release wheel with `uv tool install memos_cli-*.whl`
-or `pipx install`, or from a checkout with `uv tool install ./cli`. Then connect
-once. The person approves the login in their browser, so you never handle a
-password:
+Who does what:
+
+| Who | What they do |
+|---|---|
+| A new person | Opens the invitation link an owner sent them and chooses a handle and password |
+| Anyone with an account | Runs `memos login` once on each machine and approves it in the browser |
+| An agent | Uses the login of the machine it runs on; it has no account of its own |
+
+### Install the CLI
+
+It needs Python 3.11 or newer and [uv](https://docs.astral.sh/uv/):
 
 ```bash
-memos login --start --url https://your-memory-server --json
+uv tool install "git+https://github.com/mluev/mem-os@master#subdirectory=cli"
+```
+
+From a checkout use `uv tool install ./cli`, and from a release
+`uv tool install memos_cli-*.whl`. `pipx install` works too.
+
+To upgrade, run the same command with `--force`, then `memos agents install` so
+that the agents get the new skill too. `invalid choice: 'login'` means that the
+installed version is older than 0.2.0:
+
+```bash
+uv tool install --force "git+https://github.com/mluev/mem-os@master#subdirectory=cli"
+```
+
+### Log in
+
+A person at their own terminal needs one command. It opens the browser and waits:
+
+```bash
+memos login
+```
+
+An agent does it in two steps, because the user must see the link in between:
+
+```bash
+memos login --start --json
 memos login --finish --json
+```
+
+- `--start` returns `approve_url` and `user_code`. Give the user both, and ask
+  them to approve only if the page shows the same code.
+- `--finish` waits for the answer. `--wait SECONDS` returns sooner; run
+  `--finish` again to go on. After ten minutes, start again.
+- The link can be opened on any device, so this also works on a server that has
+  no browser.
+- It connects to `https://memos.nots.bot` unless told otherwise, so do not ask
+  for an address. For another server add `--url https://its-address`, without
+  `/ui`; it is saved with the connection.
+
+Then connect the agents and check:
+
+```bash
 memos agents install --json
 memos status --json
 memos whoami --json
 ```
 
-- `--start` returns `approve_url` and `user_code`. Give the user both, ask them
-  to check that the page shows the same code, then run `--finish`, which waits
-  for the answer. `--wait SECONDS` returns sooner; run `--finish` again to go on.
-  In a person's own terminal, plain `memos login` does all of it.
-- The key is saved on this machine and used from then on. It stops working after
-  90 days without use. On an `authentication` error, start the login again.
-- `memos logout --json` revokes this machine's key.
-- Without a browser, use a key made on the dashboard's Devices page, or a
-  password file:
+### What the login can do
+
+- It reaches everything its person can: their personal memory and all their
+  organizations. Each person logs in as themselves, never with a shared account,
+  so that one can be removed without the others.
+- The key is saved on this machine only. It stops working after 90 days without
+  use. On an `authentication` error, log in again.
+- To take access away, run `memos logout --json` on the machine, or revoke it on
+  the dashboard's Devices page. Changing the password does not end it; "Sign out
+  everywhere else" on that page does.
+
+### Without approving in a browser
+
+For automation, use a key made on the Devices page, or a password file:
 
 ```bash
 memos setup --api-key-file ./memos-key --json
 memos setup --handle alice --password-file ./password --agents claude codex --json
 ```
 
-- Never ask the user to paste secrets into the chat. Point them to a key or
-  password file, or to `-` for stdin in their own terminal.
-- `memos status` checks the URL, identity and service readiness together.
-  `memos health` and `memos ready` check the service without signing in.
+Never ask the user to paste secrets into the chat. Point them to a key or
+password file, or to `-` for stdin in their own terminal.
+
+### Invite a person
+
+On the dashboard: choose the organization, then Members, then Invite. Or, when
+the user asks for it, `memos organizations invites create acme --label "Sam" --json`.
+The link works once, for seven days, for whoever holds it, so give it only to
+the user. The new person will be able to read everything in that organization.
+
+### Check the connection
+
+`memos status` checks the URL, identity and service readiness together.
+`memos health` and `memos ready` check the service without signing in.
 
 Several servers or identities:
 
@@ -87,9 +149,6 @@ memos invites preview --data @invite.json --json
 memos invites accept --data @invite.json --json
 memos invites register --data @new-account.json --json
 ```
-
-An invitation link works once, for seven days, for whoever holds it. Create one
-only when asked, and give it only to the user.
 
 ## Agent integrations
 
