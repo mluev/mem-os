@@ -3,8 +3,10 @@ Description=Create and prune a verified Mem OS database backup
 Requires=docker.service
 After=docker.service
 
+# `auto` is weekly on Sundays and daily otherwise. The default kind, `manual`, is
+# never pruned and would fill the disk.
 [Service]
 Type=oneshot
 WorkingDirectory=/opt/mem-os
-ExecStart=/usr/bin/docker compose exec -T app memkit backup create
+ExecStart=/usr/bin/docker compose exec -T app memkit backup create --kind auto
 ExecStart=/usr/bin/docker compose exec -T app memkit backup prune
