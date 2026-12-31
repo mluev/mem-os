@@ -12,6 +12,7 @@ dependencies = [
     "psycopg[binary,pool]>=3.2",
     "argon2-cffi>=23.1",
     "sentence-transformers>=3.3",
+    "torch>=2.13",
     "anthropic>=0.40",
     "google-genai>=1.0",
     "pyyaml>=6.0",
@@ -33,6 +34,16 @@ dev = [
     "pip-audit>=2.9",
     "ruff>=0.12",
 ]
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+# The deployment is CPU-only. PyPI's Linux wheel drags in the CUDA runtime, and
+# an extra index given at install time cannot change what the lockfile pinned.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [project.scripts]
 memkit = "memkit.cli:main"

@@ -27,8 +27,6 @@ WORKDIR /app
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
     UV_PYTHON_DOWNLOADS=never \
-    # CPU torch. The GPU wheels are several gigabytes and this runs on a VPS.
-    UV_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cpu \
     # The embedding model is ~2 GB; a volume here keeps it across redeploys.
     HF_HOME=/models \
     MEMKIT_HOST=0.0.0.0 \
