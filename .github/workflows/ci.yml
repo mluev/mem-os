@@ -118,7 +118,8 @@ jobs:
       - run: uv build --project sdk/python
       - run: uv build
       - run: |
-          python -m venv /tmp/memkit-clean
+          # The runner's own Python drifts with ubuntu-latest; the wheel needs 3.12.
+          uv venv --seed --python 3.12 /tmp/memkit-clean
           /tmp/memkit-clean/bin/pip install dist/*.whl
           /tmp/memkit-clean/bin/python -c 'from memkit.api import app; assert any(getattr(r,"path","")=="/ui" for r in app.routes)'
           mkdir -p /tmp/hermes
@@ -129,7 +130,7 @@ jobs:
             cmp "/tmp/claude/skills/mem-os/$f" "skills/mem-os/$f"
           done
           test ! -e /tmp/claude/skills/mem-os/HTTP.md
-          python -m venv /tmp/memkit-python-sdk
+          uv venv --seed --python 3.12 /tmp/memkit-python-sdk
           /tmp/memkit-python-sdk/bin/pip install sdk/python/dist/*.whl
           /tmp/memkit-python-sdk/bin/python -c 'from memkit_client import AuthenticatedClient; c=AuthenticatedClient(base_url="http://localhost",token="k"); r=c.get_httpx_client().build_request("GET","/"); assert r.headers["X-API-Key"]=="k" and "Authorization" not in r.headers'
       - name: Gather release candidate and recovery artifacts
