@@ -42,6 +42,23 @@ def _stored_text(content: str) -> str:
     return security.strip_injected(content).strip()
 
 
+def _require_selected(conn: psycopg.Connection, principal: Principal, session_id: str) -> None:
+    """Refuse to continue a conversation held outside the selected workspace.
+
+    A conversation stays in the scope it began in, so without this a request
+    that selected one organization would quietly write to another.
+    """
+    if principal.workspace_id is None:
+        return
+    row = conn.execute(
+        """SELECT e.workspace_id FROM sessions s JOIN entities e ON e.id=s.scope_id
+            WHERE s.id=%s AND s.user_id=%s""",
+        (session_id, principal.user_id),
+    ).fetchone()
+    if row is not None and str(row["workspace_id"]) != principal.workspace_id:
+        raise HTTPException(409, "this conversation belongs to another workspace")
+
+
 @router.post("/v1/evidence/events", status_code=201)
 @router.post("/v1/messages", status_code=201, include_in_schema=False)
 def post_message(
@@ -52,6 +69,7 @@ def post_message(
     settings: Settings = Depends(get_settings),
 ) -> MessageOut:
     index_roles = store.index_roles_for(settings.index_assistant_turns)
+    _require_selected(conn, principal, body.session_id)
     scope_id = (
         principal_module.resolve_scope(conn, principal, body.scope, write=True)
         if body.scope
@@ -125,6 +143,8 @@ def post_evidence_batch(
 ) -> BatchOut:
     index_roles = store.index_roles_for(settings.index_assistant_turns)
     stored: list[tuple[MessageIn, int, bool, bool]] = []
+    for session_id in sorted({event.session_id for event in body.events}):
+        _require_selected(conn, principal, session_id)
     try:
         with conn.transaction():
             for event in body.events:
@@ -202,6 +222,7 @@ def close_session(
     ).fetchone()
     if row is None or str(row["user_id"]) != principal.user_id:
         raise HTTPException(404, "unknown session")
+    _require_selected(conn, principal, session_id)
     with conn.transaction():
         maintenance.require_write(conn)
         store.require_scope_write(conn, user_id=principal.user_id, scope_id=str(row["scope_id"]))

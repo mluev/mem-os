@@ -24,7 +24,7 @@ class IndexedCollections(AliasQdrant, FilterAwareQdrant):
 @pytest.fixture
 def system():
     conn = make_db(seed=False)
-    team = seed_team(conn)
+    team = seed_team(conn, bob_role="owner")
     client = IndexedCollections()
     with TemporaryDirectory() as directory:
         yield conn, team, client, StubEmbedder(), Path(directory)

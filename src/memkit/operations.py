@@ -30,7 +30,7 @@ import psycopg
 from psycopg import sql
 from psycopg.conninfo import make_conninfo
 
-from . import db, entities, judge, outbox, privacy, vectors
+from . import db, judge, outbox, privacy, vectors
 from .config import DEFAULT_CONFIG_DIR, Settings
 from .db import connect, init_db, transaction, utcnow
 from .embed import get_embedder
@@ -487,11 +487,10 @@ def doctor(settings: Settings, *, load_model: bool = False) -> dict[str, Any]:
             conn.close()
 
     def accounts() -> dict[str, Any]:
-        """Someone must be able to administer the instance, and the team must exist.
+        """Someone must be able to administer the instance.
 
-        The team entity is where shared facts live and every user is a member of
-        it, so an instance without one has no shared scope at all -- and the
-        first user's own scope would be their only one.
+        Organizations are counted, not required: a personal instance has none.
+        One without an owner is reported, because nobody can invite to it.
         """
         conn = connect(_dsn(settings))
         try:
@@ -502,10 +501,19 @@ def doctor(settings: Settings, *, load_model: bool = False) -> dict[str, Any]:
             )
             if not admins:
                 raise RuntimeError("no enabled admin user exists")
-            team = entities.team(conn)
-            if team is None:
-                raise RuntimeError("the team entity does not exist")
-            return {"admins": admins, "team": str(team["slug"])}
+            organizations = conn.execute(
+                """SELECT e.slug, EXISTS (
+                              SELECT 1 FROM memberships m JOIN users u ON u.id=m.user_id
+                               WHERE m.entity_id=e.id AND m.role='owner'
+                                 AND u.disabled_at IS NULL) AS owned
+                     FROM entities e WHERE e.kind='team' AND e.archived_at IS NULL
+                    ORDER BY e.slug"""
+            ).fetchall()
+            return {
+                "admins": admins,
+                "organizations": len(organizations),
+                "without_owner": [str(row["slug"]) for row in organizations if not row["owned"]],
+            }
         finally:
             conn.close()
 

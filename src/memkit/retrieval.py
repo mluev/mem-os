@@ -65,7 +65,10 @@ class RetrievalPolicy:
     assistant_penalty: float = 0.0
 
 
-def load_policy(conn: psycopg.Connection, policy_id: str) -> RetrievalPolicy:
+def load_policy(
+    conn: psycopg.Connection, policy_id: str, *, scope_ids: Sequence[str] | None = None
+) -> RetrievalPolicy:
+    """A retrieval policy by id. `scope_ids` hides one belonging to other scopes."""
     aliases = {
         "neutral-v1": "core-retrieval-neutral-v1",
         "temporal-v2": "core-retrieval-v2",
@@ -73,7 +76,13 @@ def load_policy(conn: psycopg.Connection, policy_id: str) -> RetrievalPolicy:
     }
     resolved = aliases.get(policy_id, policy_id)
     row = conn.execute(
-        "SELECT id,config FROM policies WHERE id=%s AND kind='retrieval'", (resolved,)
+        """SELECT id,config FROM policies WHERE id=%s AND kind='retrieval'
+              AND (scope_id IS NULL OR %s::uuid[] IS NULL OR scope_id = ANY(%s::uuid[]))""",
+        (
+            resolved,
+            list(scope_ids) if scope_ids is not None else None,
+            list(scope_ids) if scope_ids is not None else None,
+        ),
     ).fetchone()
     if row is None:
         raise ValueError("unknown retrieval policy")

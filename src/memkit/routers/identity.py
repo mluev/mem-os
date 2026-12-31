@@ -66,11 +66,30 @@ router = APIRouter()
 logger = logging.getLogger(__name__)
 
 
+def _visible(conn: psycopg.Connection, principal: Principal) -> list[Any]:
+    """The entities this request can read, which a selected workspace narrows."""
+    return [
+        row
+        for row in entities.visible_to(conn, principal.user_id)
+        if principal.may_read(str(row["id"]))
+    ]
+
+
+def _organization_ids(principal: Principal) -> list[str]:
+    """The organizations this request looks in."""
+    return [
+        w.id
+        for w in principal.workspaces
+        if w.is_organization and w.id in principal.active_workspace_ids
+    ]
+
+
 def _scope_summaries(conn: psycopg.Connection, principal: Principal) -> list[dict[str, Any]]:
-    rows = entities.visible_to(conn, principal.user_id)
+    rows = _visible(conn, principal)
     return [
         {
             "id": str(row["id"]),
+            "workspace_id": str(row["workspace_id"]),
             "slug": row["slug"],
             "kind": row["kind"],
             "name": row["name"],
@@ -202,16 +221,15 @@ def create_api_key(
     principal: Principal = Depends(get_principal),
     conn: psycopg.Connection = Depends(get_conn),
 ) -> KeyCreatedOut:
-    """Mint a key. The secret is returned once and never stored in the clear."""
-    target = principal.user_id
+    """Mint a key. The secret is returned once and never stored in the clear.
+
+    Only ever for the caller. A key opens everything its person can reach, so
+    an administrator who could mint one for somebody else could read them.
+    """
     if body.user_id and body.user_id != principal.user_id:
-        if not principal.is_admin:
-            raise HTTPException(403, "only an administrator may create keys for another user")
-        if users.by_id(conn, body.user_id) is None:
-            raise HTTPException(404, "unknown user")
-        target = body.user_id
+        raise HTTPException(403, "a key can only be created by the person it belongs to")
     with conn.transaction():
-        minted = auth.mint_api_key(conn, user_id=target, name=body.name)
+        minted = auth.mint_api_key(conn, user_id=principal.user_id, name=body.name)
     return {
         "id": minted.id,
         "name": body.name,
@@ -255,13 +273,27 @@ def list_users(
     principal: Principal = Depends(get_principal),
     conn: psycopg.Connection = Depends(get_conn),
 ) -> UsersOut:
-    """Everyone on the team.
+    """The people the caller shares an organization with.
 
-    Not admin-only: a team memory system is unusable if you cannot see who your
-    teammates are, and a fact can name any of them as its subject. Only
-    identity is exposed here, never credentials.
+    Not admin-only: shared memory is unusable if you cannot see who your
+    colleagues are, and a fact can name any of them as its subject. Strangers on
+    the same instance are not listed. Email and key activity are for the person
+    themselves and for the administrator, who manages accounts and so sees
+    every one of them unless a workspace is selected.
     """
-    return {"items": [_user_row(row) for row in users.listing(conn)]}
+    everyone = principal.is_admin and principal.workspace_id is None
+    rows = users.listing(
+        conn,
+        visible_to=None if everyone else principal.user_id,
+        organization_ids=_organization_ids(principal),
+    )
+    items = []
+    for row in rows:
+        item = _user_row(row)
+        if not principal.is_admin and item["id"] != principal.user_id:
+            item["email"] = item["key_last_used_at"] = None
+        items.append(item)
+    return {"items": items}
 
 
 @router.post("/v1/users", status_code=201)
@@ -326,12 +358,15 @@ def _entity_row(conn: psycopg.Connection, row: Any, principal: Principal) -> dic
     entity_id = str(row["id"])
     return {
         "id": entity_id,
+        "workspace_id": str(row["workspace_id"]),
         "kind": row["kind"],
         "name": row["name"],
         "slug": row["slug"],
         "description": row["description"],
         "visibility": row["visibility"],
-        "aliases": entities.aliases_of(conn, entity_id),
+        "aliases": entities.aliases_of(
+            conn, entity_id, workspace_ids=principal.active_workspace_ids
+        ),
         "writable": entity_id in principal.writable_scope_ids,
         "created_at": iso(row["created_at"]),
         "archived_at": iso(row["archived_at"]),
@@ -339,14 +374,38 @@ def _entity_row(conn: psycopg.Connection, row: Any, principal: Principal) -> dic
 
 
 def _load_entity(conn: psycopg.Connection, principal: Principal, slug: str) -> Any:
-    row = entities.by_slug(conn, slug)
-    if row is None:
-        raise HTTPException(404, "unknown entity")
-    entity_id = str(row["id"])
-    # A teammate's user entity is visible as a subject even though its scope is
-    # not readable, so identity lookups work without exposing private memory.
-    if entity_id not in principal.allowed_scope_ids and row["kind"] != "user":
+    """An entity the caller may look at.
+
+    A colleague's user entity is visible as a subject even though its scope is
+    not readable, so identity lookups work without exposing private memory.
+    """
+    row = principal_module.find_entity(conn, principal, slug)
+    if row["kind"] != "user" and not principal.may_read(str(row["id"])):
         raise HTTPException(403, "entity is not accessible")
+    return row
+
+
+def _manages(conn: psycopg.Connection, principal: Principal, row: Any) -> bool:
+    """Whether the caller decides who may see this entity."""
+    if principal.owns_workspace(str(row["workspace_id"])):
+        return True
+    return any(
+        str(member["user_id"]) == principal.user_id and member["role"] == "owner"
+        for member in entities.members(conn, str(row["id"]))
+    ) and principal.may_read(str(row["id"]))
+
+
+def _load_managed(conn: psycopg.Connection, principal: Principal, slug: str) -> Any:
+    """An entity whose membership the caller controls.
+
+    An organization owner manages a restricted project without being able to
+    read it: they can add themselves, which its members will see.
+    """
+    row = principal_module.find_entity(conn, principal, slug)
+    if row["kind"] in entities.SYSTEM_KINDS:
+        raise HTTPException(409, "workspace membership is not managed here")
+    if not _manages(conn, principal, row):
+        raise HTTPException(403, "only an owner of the entity or its organization may do this")
     return row
 
 
@@ -356,13 +415,22 @@ def list_entities(
     principal: Principal = Depends(get_principal),
     conn: psycopg.Connection = Depends(get_conn),
 ) -> EntitiesOut:
-    rows = entities.visible_to(conn, principal.user_id)
+    rows = _visible(conn, principal)
     if kind:
         rows = [row for row in rows if row["kind"] == kind]
-    people = [] if kind and kind != "user" else entities.teammates(conn, principal.user_id)
-    seen = {str(row["id"]) for row in rows}
-    rows = rows + [row for row in people if str(row["id"]) not in seen]
-    return {"items": [_entity_row(conn, row, principal) for row in rows]}
+    people = (
+        []
+        if kind and kind != "user"
+        else [
+            person
+            for organization_id in _organization_ids(principal)
+            for person in entities.teammates(
+                conn, principal.user_id, organization_id=organization_id
+            )
+        ]
+    )
+    distinct = {str(row["id"]): row for row in [*rows, *people]}
+    return {"items": [_entity_row(conn, row, principal) for row in distinct.values()]}
 
 
 @router.post("/v1/entities", status_code=201)
@@ -371,12 +439,18 @@ def create_entity(
     principal: Principal = Depends(get_principal),
     conn: psycopg.Connection = Depends(get_conn),
 ) -> EntityCreatedOut:
+    """Create something to remember about, in the selected workspace.
+
+    With none selected it is personal, like any other unaddressed write.
+    """
+    workspace_id = principal.require_write(principal.default_scope_id)
     try:
         with conn.transaction():
             row = entities.create(
                 conn,
                 kind=body.kind,
                 name=body.name,
+                workspace_id=workspace_id,
                 slug=body.slug,
                 description=body.description,
                 visibility=body.visibility,
@@ -419,8 +493,13 @@ def patch_entity(
 ) -> EntityView:
     row = _load_entity(conn, principal, slug)
     entity_id = str(row["id"])
-    if not principal.may_write(entity_id) and not principal.is_admin:
-        raise HTTPException(403, "entity is read-only for this user")
+    principal.require_write(entity_id)
+    if row["kind"] == "team" and not principal.owns_workspace(entity_id):
+        raise HTTPException(403, "only an owner may change the organization")
+    if body.visibility not in (None, row["visibility"]) and not _manages(conn, principal, row):
+        # Widening publishes everything already in it; narrowing hides it from
+        # colleagues. Neither is an ordinary edit.
+        raise HTTPException(403, "only an owner may change who can see this")
     with conn.transaction():
         updated = conn.execute(
             """UPDATE entities SET
@@ -447,14 +526,30 @@ def archive_entity(
     row = _load_entity(conn, principal, slug)
     if row["kind"] in entities.SYSTEM_KINDS:
         raise HTTPException(409, "a user or team entity cannot be archived")
-    if not principal.may_write(str(row["id"])) and not principal.is_admin:
-        raise HTTPException(403, "entity is read-only for this user")
+    principal.require_write(str(row["id"]))
     with conn.transaction():
         conn.execute(
             "UPDATE entities SET archived_at=COALESCE(archived_at, now()) WHERE id=%s",
             (str(row["id"]),),
         )
     return {"id": str(row["id"]), "archived": True}
+
+
+def _naming_workspace(principal: Principal, row: Any) -> str | None:
+    """Where an alias for this entity is recorded, or a refusal.
+
+    Whoever can edit an entity names it. A colleague cannot be edited, but an
+    organization may call them what it likes among its own members, so the name
+    is recorded in the organization this request is about.
+    """
+    if principal.may_write(str(row["id"])):
+        return None
+    if row["kind"] == "user":
+        organization_id = principal.team_entity_id
+        if organization_id is None:
+            raise HTTPException(409, "select the organization this name is used in")
+        return principal.require_write(organization_id)
+    raise HTTPException(403, "entity is read-only for this user")
 
 
 @router.post("/v1/entities/{slug}/aliases", status_code=201)
@@ -465,13 +560,19 @@ def add_entity_alias(
     conn: psycopg.Connection = Depends(get_conn),
 ) -> FlexibleOut:
     row = _load_entity(conn, principal, slug)
-    if not principal.may_write(str(row["id"])) and not principal.is_admin:
-        raise HTTPException(403, "entity is read-only for this user")
+    naming_in = _naming_workspace(principal, row)
     with conn.transaction():
-        added = entities.add_aliases(conn, entity_id=str(row["id"]), aliases=[body.alias])
+        added = entities.add_aliases(
+            conn, entity_id=str(row["id"]), aliases=[body.alias], workspace_id=naming_in
+        )
     if not added:
         raise HTTPException(409, "alias is already claimed by another entity")
-    return {"id": str(row["id"]), "aliases": entities.aliases_of(conn, str(row["id"]))}
+    return {
+        "id": str(row["id"]),
+        "aliases": entities.aliases_of(
+            conn, str(row["id"]), workspace_ids=principal.active_workspace_ids
+        ),
+    }
 
 
 @router.delete("/v1/entities/{slug}/aliases/{alias}")
@@ -482,10 +583,11 @@ def remove_entity_alias(
     conn: psycopg.Connection = Depends(get_conn),
 ) -> FeedbackOut:
     row = _load_entity(conn, principal, slug)
-    if not principal.may_write(str(row["id"])) and not principal.is_admin:
-        raise HTTPException(403, "entity is read-only for this user")
+    naming_in = _naming_workspace(principal, row)
     with conn.transaction():
-        removed = entities.remove_alias(conn, entity_id=str(row["id"]), alias=alias)
+        removed = entities.remove_alias(
+            conn, entity_id=str(row["id"]), alias=alias, workspace_id=naming_in
+        )
     if not removed:
         raise HTTPException(404, "unknown alias")
     return {"recorded": True}
@@ -499,14 +601,15 @@ def put_member(
     principal: Principal = Depends(get_principal),
     conn: psycopg.Connection = Depends(get_conn),
 ) -> FlexibleOut:
-    row = _load_entity(conn, principal, slug)
-    if row["kind"] in entities.SYSTEM_KINDS:
-        raise HTTPException(409, "membership of a user or team entity is managed by the system")
-    members = {str(m["user_id"]): m["role"] for m in entities.members(conn, str(row["id"]))}
-    if members.get(principal.user_id) != "owner" and not principal.is_admin:
-        raise HTTPException(403, "only an entity owner or an administrator may change members")
-    if users.by_id(conn, user_id) is None:
-        raise HTTPException(404, "unknown user")
+    """List somebody on an entity, from the organization it belongs to.
+
+    Nobody can be let into one project from outside: membership of the
+    organization comes first, and a personal project has no members.
+    """
+    row = _load_managed(conn, principal, slug)
+    inside = {str(m["user_id"]) for m in entities.members(conn, str(row["workspace_id"]))}
+    if user_id not in inside:
+        raise HTTPException(404, "user is not a member of this workspace")
     with conn.transaction():
         entities.set_member(conn, entity_id=str(row["id"]), user_id=user_id, role=body.role)
     return {"entity_id": str(row["id"]), "user_id": user_id, "role": body.role}
@@ -519,12 +622,7 @@ def delete_member(
     principal: Principal = Depends(get_principal),
     conn: psycopg.Connection = Depends(get_conn),
 ) -> FeedbackOut:
-    row = _load_entity(conn, principal, slug)
-    if row["kind"] in entities.SYSTEM_KINDS:
-        raise HTTPException(409, "membership of a user or team entity is managed by the system")
-    members = {str(m["user_id"]): m["role"] for m in entities.members(conn, str(row["id"]))}
-    if members.get(principal.user_id) != "owner" and not principal.is_admin:
-        raise HTTPException(403, "only an entity owner or an administrator may change members")
+    row = _load_managed(conn, principal, slug)
     with conn.transaction():
         removed = entities.remove_member(conn, entity_id=str(row["id"]), user_id=user_id)
     if not removed:
@@ -543,10 +641,15 @@ def resolve_entity(
     Exact alias match only. A near match would attach a claim to the wrong
     person, which is worse than reporting that the name is unknown.
     """
-    row = entities.resolve_alias(conn, body.name)
+    row = entities.resolve_alias(
+        conn,
+        body.name,
+        user_id=principal.user_id,
+        workspace_id=principal.default_scope_id,
+    )
     if row is None:
         return {"entity": None}
-    return {"entity": _entity_row(conn, _load_entity(conn, principal, row["slug"]), principal)}
+    return {"entity": _entity_row(conn, _load_entity(conn, principal, str(row["id"])), principal)}
 
 
 @router.get("/v1/entities/{slug}/profile")
@@ -601,8 +704,10 @@ def erase_user_data(
     """Erase one user's private data.
 
     A user may erase themselves; only an administrator may erase somebody else.
-    Memories they authored in shared scopes are the team's record and are not
-    removed -- the job refuses rather than deleting them, and says how many.
+    Memories they authored in shared scopes are the organization's record and
+    are not removed -- the job refuses rather than deleting them, and says how
+    many. It also refuses to leave an organization's other members without an
+    owner.
     """
     if user_id != principal.user_id and not principal.is_admin:
         raise HTTPException(403, "only an administrator may erase another user")

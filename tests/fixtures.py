@@ -328,20 +328,33 @@ class Team:
         return self.principal(who).own_entity_id
 
 
-def seed_team(conn, *, project: str = "Mem OS", aliases: tuple[str, ...] = ("memkit",)) -> Team:
-    """Create the standard cast. Idempotent within one clean database."""
+def seed_team(
+    conn,
+    *,
+    project: str = "Mem OS",
+    aliases: tuple[str, ...] = ("memkit",),
+    bob_role: str = "member",
+) -> Team:
+    """Create the standard cast. Idempotent within one clean database.
+
+    `bob_role="owner"` is for tests that erase Alice: an organization's only
+    owner cannot be erased while others are still in it.
+    """
     with conn.transaction():
-        team = entities.ensure_team(conn, name=TEAM_NAME)
         alice = users.create(
             conn, handle="alice", display_name="Alice Ivanova", password=PASSWORD, role="admin"
         )
         bob = users.create(conn, handle="bob", display_name="Bob Petrov", password=PASSWORD)
+        # Alice owns the organization; Bob is an ordinary member of it.
+        team = entities.create_organization(conn, name=TEAM_NAME, owner_user_id=str(alice["id"]))
+        entities.set_member(conn, entity_id=str(team["id"]), user_id=str(bob["id"]), role=bob_role)
         alice_key = auth.mint_api_key(conn, user_id=str(alice["id"]), name="test")
         bob_key = auth.mint_api_key(conn, user_id=str(bob["id"]), name="test")
         shared = entities.create(
             conn,
             kind="project",
             name=project,
+            workspace_id=str(team["id"]),
             created_by=str(alice["id"]),
             aliases=list(aliases),
         )
@@ -438,8 +451,6 @@ def apply(conn, team: Team, ops, **kw):
         ops=ops,
         user_id=caller.user_id,
         session_scope_id=kw.get("scope_id", caller.own_entity_id),
-        own_scope_id=caller.own_entity_id,
-        team_scope_id=caller.team_entity_id,
         writable_scope_ids=sorted(caller.writable_scope_ids),
         agent_id=kw.get("agent_id", "chat"),
         context=kw.get("context", {}),
@@ -451,8 +462,36 @@ def apply(conn, team: Team, ops, **kw):
     )
 
 
+def downgrade_to_v3(conn) -> None:
+    """Remove schema v4 objects so a test database is exactly schema v3.
+
+    Only a database with at most one organization can be taken back.
+    """
+    conn.execute("DROP TRIGGER memories_subject_in_workspace ON memories")
+    conn.execute("DROP TRIGGER entities_workspace_is_root ON entities")
+    conn.execute("DROP FUNCTION memkit_check_subject()")
+    conn.execute("DROP FUNCTION memkit_check_workspace_root()")
+    conn.execute("DROP FUNCTION memkit_subject_allowed(uuid,uuid)")
+    conn.execute("ALTER TABLE judge_runs DROP COLUMN workspace_id")
+    conn.execute("ALTER TABLE budget_reservations DROP COLUMN workspace_id")
+    conn.execute("DROP INDEX sessions_scope")
+    conn.execute("ALTER TABLE sessions DROP COLUMN author_only")
+    conn.execute("ALTER TABLE entity_aliases DROP CONSTRAINT entity_aliases_pkey")
+    conn.execute("ALTER TABLE entity_aliases DROP COLUMN workspace_id")
+    conn.execute("ALTER TABLE entity_aliases ADD PRIMARY KEY (alias_norm)")
+    conn.execute("DROP INDEX entities_root_slug")
+    conn.execute("ALTER TABLE entities DROP CONSTRAINT entities_workspace_slug")
+    conn.execute("ALTER TABLE entities ADD CONSTRAINT entities_slug_key UNIQUE (slug)")
+    conn.execute("ALTER TABLE entities DROP CONSTRAINT entities_workspace_root")
+    conn.execute("ALTER TABLE entities DROP COLUMN workspace_id")
+    conn.execute("ALTER TABLE entities ALTER COLUMN visibility SET DEFAULT 'members'")
+    conn.execute("CREATE UNIQUE INDEX entities_single_team ON entities((kind)) WHERE kind = 'team'")
+    conn.execute("DELETE FROM schema_migrations WHERE version=4")
+
+
 def downgrade_to_v2(conn) -> None:
     """Remove schema v3 objects so a test database is exactly schema v2."""
+    downgrade_to_v3(conn)
     conn.execute("DROP TABLE memory_relations")
     conn.execute(
         """ALTER TABLE memories

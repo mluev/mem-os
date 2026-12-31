@@ -23,8 +23,8 @@ the extractor prompt, Qdrant and the embedding model, not a test double.
   versions that can (v12) and cannot (v10, v11) answer what the assistant said,
   and **weighted_accuracy**, a sampled run reweighted to the full dataset's
   category mix so it can be held against published micro-averages;
-- **team_routed**, facts the extractor filed into the team scope, which an
-  own-scope search cannot see;
+- **team_routed**, facts a server before schema v4 filed into its shared team
+  scope, which an own-scope search cannot see; zero on a current server;
 - **spend**: server-side model spend during ingestion and search (from
   `/v1/admin/metrics`, so a dedicated deployment is exact), and the answering
   and judging models' spend, capped by `--budget-usd`;
@@ -93,12 +93,10 @@ supports), `--categories temporal,multi-hop`, `--sample` with `--seed`
 
 Each conversation gets its own user, created with the administrator key, so
 dedup candidates, supersession targets and dreaming never see another
-conversation. Every user also joins the instance's team scope, which is
-system-managed, so each search names the conversation's own scope: a fact
-routed to the team is lost to its conversation (counted as `team_routed`)
-rather than visible to all of them. The other users still appear in each
-extraction's ENTITIES block, which costs tokens; run on a dedicated
-deployment. The users remain after the run; erase them with
+conversation. The harness signs in as that user once to create its key. The
+user belongs to no organization, so extraction can file nothing where another
+conversation reads it, and no other benchmark user appears in the ENTITIES
+block. The users remain after the run; erase them with
 `memkit erase --user bench-<run>-<conversation> --confirm ERASE`.
 
 Runs checkpoint to `data/bench-runs/<run-id>/state.json` (git-ignored, written

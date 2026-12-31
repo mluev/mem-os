@@ -103,3 +103,4 @@ No entry restates a measured value; it links an anchor. `Status` and
 | [0086](0086-forget-by-ids-unless-verified.md) | Unverified forget matches are never applied; apply the dry run's ids | accepted |
 | [0087](0087-private-spans-and-injected-context.md) | Private spans never leave; injected memory is never evidence | accepted |
 | [0088](0088-benchmark-protocol-v2.md) | Benchmark protocol v2: own-scope search, reuse, stratified samples, paired tests | accepted |
+| [0089](0089-workspaces-are-root-entities.md) | A workspace is a root entity, and nothing crosses between workspaces | accepted |

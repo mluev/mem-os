@@ -151,7 +151,8 @@ from memkit.config import get_settings
 from memkit.db import connect,init_db,transaction
 p=json.load(sys.stdin); s=get_settings(); init_db(s.database_url); c=connect(s.database_url)
 with transaction(c):
- entities.ensure_team(c,name=s.team_name)
+ # Servers before schema v4 kept one team for everyone and expect it to exist.
+ if hasattr(entities,"ensure_team"): entities.ensure_team(c,name=s.team_name)
  if users.listing(c):
   print(json.dumps({"existing":True}))
  else:

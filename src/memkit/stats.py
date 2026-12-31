@@ -35,6 +35,17 @@ GROUPINGS = {
 }
 
 
+# Items `n` waiting in the selected workspace, or in any when none is. An
+# unplaced name belongs to where it was said; anything else to where it lives.
+ATTENTION_IN_WORKSPACE = """(
+    %(workspace)s::uuid IS NULL
+    OR COALESCE(
+        (n.payload->>'workspace_id')::uuid,
+        (SELECT workspace_id FROM entities WHERE id = n.scope_id)
+    ) = %(workspace)s::uuid
+)"""
+
+
 def _window(days: int) -> tuple[datetime, datetime]:
     now = datetime.now(UTC)
     return now - timedelta(days=days), now
@@ -217,7 +228,9 @@ def pipeline(
     ).fetchone()
     reserved = conn.execute(
         """SELECT COALESCE(sum(reserved_usd), 0) AS reserved FROM budget_reservations
-            WHERE status='active' AND period = to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM')"""
+            WHERE status='active' AND period = to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM')
+              AND (%s::uuid IS NULL OR user_id = %s::uuid)""",
+        (user_id, user_id),
     ).fetchone()
     return _envelope(
         start,
@@ -311,7 +324,12 @@ def retrieval(
 
 
 def review(
-    conn: psycopg.Connection, *, scope_ids: Sequence[str], user_id: str, days: int = 30
+    conn: psycopg.Connection,
+    *,
+    scope_ids: Sequence[str],
+    user_id: str,
+    workspace_id: str | None = None,
+    days: int = 30,
 ) -> dict[str, Any]:
     """The backlog of things waiting on a person, and how it got that way.
 
@@ -351,9 +369,10 @@ def review(
         (_scopes(scope_ids),),
     ).fetchall()
     attention = conn.execute(
-        """SELECT kind AS key, count(*) AS value FROM needs_attention
-            WHERE user_id=%s AND status='open' GROUP BY key""",
-        (user_id,),
+        f"""SELECT n.kind AS key, count(*) AS value FROM needs_attention n
+            WHERE n.user_id=%(user)s AND n.status='open' AND {ATTENTION_IN_WORKSPACE}
+            GROUP BY key""",
+        {"user": user_id, "workspace": workspace_id},
     ).fetchall()
     pending = conn.execute(
         """SELECT count(*) AS n FROM memories

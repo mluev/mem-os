@@ -345,8 +345,8 @@ def report(run: Run) -> dict[str, Any]:
         "errors": sum(
             1 for r in run.state["questions"].values() if "error" in r and "correct" not in r
         ),
-        # Facts the extractor sent to the team scope, invisible to own-scope
-        # search: the cost of routing, measured rather than hidden.
+        # Facts a server before schema v4 sent to its shared team, where an
+        # own-scope search cannot see them. Zero on a current server.
         "team_routed": sum(int(entry.get("team_routed") or 0) for entry in conversations),
         "dreamed": sum(1 for entry in conversations if entry.get("dreamed")),
         "spend_usd": {

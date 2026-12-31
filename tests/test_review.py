@@ -360,7 +360,14 @@ class AttentionResolutionTest(ApiTestCase):
         assert op is not None
         conn = self.db
         with conn.transaction():
-            apply(conn, self.team, [op], source_message_ids=[message_id])
+            # Said in a conversation of the organization's, so linking may share it there.
+            apply(
+                conn,
+                self.team,
+                [op],
+                source_message_ids=[message_id],
+                scope_id=self.team.team_id,
+            )
         row = conn.execute("SELECT * FROM needs_attention").fetchone()
         self.item_id = str(row["id"])
         self.memory_id = str(row["ref_memory_id"])
@@ -387,7 +394,9 @@ class AttentionResolutionTest(ApiTestCase):
     def test_linking_teaches_the_alias_so_the_question_is_asked_once(self) -> None:
         response = self._resolve(action="link_entity", entity=self.bob_slug)
         self.assertEqual(response.json()["alias_taught"], "Саша")
-        resolved = entities.resolve_alias(self.db, "саша")
+        resolved = entities.resolve_alias(
+            self.db, "саша", user_id=self.team.alice_id, workspace_id=self.team.team_id
+        )
         self.assertEqual(str(resolved["user_id"]), self.team.bob_id)
 
     def test_resolving_closes_the_item(self) -> None:

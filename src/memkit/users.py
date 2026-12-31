@@ -19,11 +19,12 @@ def create(
     role: str = "member",
     email: str | None = None,
 ) -> Row:
-    """Create a user together with their private scope and team membership.
+    """Create a user together with their personal workspace.
 
     One function, because a user without an entity has nowhere to put a memory
     and would fail on their first write. There is no state where one exists
-    without the other.
+    without the other. They belong to no organization until they create one or
+    are let into one.
     """
     handle = handle.strip().casefold()
     if role not in {"admin", "member"}:
@@ -56,7 +57,17 @@ def by_id(conn: psycopg.Connection, user_id: str) -> Row | None:
     return conn.execute("SELECT * FROM users WHERE id=%s", (user_id,)).fetchone()
 
 
-def listing(conn: psycopg.Connection) -> list[Row]:
+def listing(
+    conn: psycopg.Connection,
+    *,
+    visible_to: str | None = None,
+    organization_ids: list[str] | None = None,
+) -> list[Row]:
+    """Users, all of them or only those one user may know of.
+
+    `visible_to` keeps that user and whoever is in `organization_ids`, which the
+    caller takes from their own memberships.
+    """
     return list(
         conn.execute(
             """SELECT u.id,u.handle,u.display_name,u.email,u.role,u.created_at,u.disabled_at,
@@ -64,7 +75,11 @@ def listing(conn: psycopg.Connection) -> list[Row]:
                       (SELECT max(last_used_at) FROM api_keys k WHERE k.user_id=u.id)
                         AS key_last_used_at
                  FROM users u LEFT JOIN entities e ON e.user_id = u.id
-                ORDER BY u.handle"""
+                WHERE %(viewer)s::uuid IS NULL OR u.id = %(viewer)s::uuid OR EXISTS (
+                      SELECT 1 FROM memberships m
+                       WHERE m.user_id = u.id AND m.entity_id = ANY(%(orgs)s::uuid[]))
+                ORDER BY u.handle""",
+            {"viewer": visible_to, "orgs": organization_ids or []},
         )
     )
 

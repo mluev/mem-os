@@ -1,6 +1,6 @@
 # Mem OS
 
-Team memory infrastructure for agents. Several people and their agents share one instance: each person has a private scope, the team has a shared one, and a fact about a teammate is attributed to that teammate rather than buried in whoever happened to mention it. It stores source evidence, durable facts, and session profiles. It deliberately does not manage tasks, status, schedules, or workflows.
+Shared memory for people and their agents. One instance holds a personal workspace for each person, which only they can read, and any number of organizations, whose members share everything in them. A fact about a colleague is attributed to that colleague rather than buried in whoever happened to mention it. It stores source evidence, durable facts, and session profiles. It deliberately does not manage tasks, status, schedules, or workflows.
 
 For agents and everyday use, install the **[lightweight `memos` CLI](cli/README.md)**:
 `uv tool install ./cli`, then `memos setup --url https://your-memory-server`.
@@ -16,7 +16,7 @@ Postgres is authoritative. A generated `tsvector` column and bounded Qdrant cand
 
 **Extraction.** When ten messages have accumulated, a session closes, or somebody says "remember this", a durable job leases exactly one ten-message window and calls the judge once. The model receives the window, candidate memories it may correct, the session's recording date as the anchor for relative time, and a numbered list of the entities the speaker can see. It must cite an exact span of a *user* message for every claim; the service re-slices that span, hashes it, and refuses anything it cannot verify. A fact supported only by the assistant's own words is rejected at the write, because a model reading its own claim back as established fact is a loop with no visible beginning.
 
-**Routing.** The same call decides where the fact belongs, by number. A fact about the speaker stays private — the default. A fact about a listed teammate goes to the **team** scope with that person as subject, so the team can see it and the person can delete it. A fact about a project or a rule stated for everyone goes to that scope. A name nobody can place keeps the fact private and unattributed and raises a review item asking a human who was meant: guessing which teammate was intended puts a claim on the wrong person's profile.
+**Routing.** The same call decides where the fact belongs, by number. A fact about the speaker stays private — the default. In a conversation held in an organization, a fact about a colleague goes to the organization's scope with that person as subject, so everyone there can see it and the person can delete it. A personal conversation never files into an organization. A fact about a project or a rule stated for everyone goes to that scope. A name nobody can place keeps the fact private and unattributed and raises a review item asking a human who was meant: guessing which teammate was intended puts a claim on the wrong person's profile.
 
 **Memory.** The fact lands live and `pending`. It is retrievable immediately — an unconfirmed fact is still the best thing known — and appears in one queue with unresolved names, failed jobs, and budget warnings. Confirming clears it; declining archives it; undo restores it. A memory you save yourself, in your own scope, is confirmed on arrival, because you just said it. Every change bumps a revision and appends an immutable one, so a correction can be applied from a search result and rolled back from history.
 
@@ -92,7 +92,7 @@ synchronization part of everyday work. Its references cover
   `install-claude-code` copies works through `memos`, so install and connect
   the CLI as well.
 
-Add the rest of the team with `memkit users create`, and give shared work a scope of its own with `memkit entities create "Shop" --kind project --alias магазин`. Aliases are what let a name in conversation route to an entity.
+Add other people with `memkit users create`. A new account sees only its own memory, so create an organization with `memkit organizations create "Acme" --owner alice --slug acme`, let people in with `memkit organizations member acme --user bob`, and give shared work a scope of its own with `memkit entities create "Shop" --workspace acme --kind project --alias магазин`. Aliases are what let a name in conversation route to an entity.
 
 ## Operations
 
@@ -105,8 +105,10 @@ memkit users list
 memkit users disable <handle>         # the last administrator cannot be disabled
 memkit api-keys create --user <handle>
 memkit api-keys revoke <key-id>
-memkit entities create <name> --kind project --alias <alias>
-memkit entities member <slug> --user <handle> --role member
+memkit organizations create <name> --owner <handle> [--slug <slug>]
+memkit organizations member <slug> --user <handle> --role member   # or --remove
+memkit entities create <name> --workspace <slug> --kind project --alias <alias>
+memkit entities member <slug> --workspace <slug> --user <handle> --role member
 memkit import-claude-code --dry-run   # then without --dry-run
 memkit import-sqlite <path>           # one-time move from a single-owner v6 database
 memkit drain-index

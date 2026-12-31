@@ -347,9 +347,10 @@ def _execute(application, conn, job, guard, cancelled) -> dict[str, Any]:
                 if scheduled:
                     return
                 actor = _active_actor(conn, job["user_id"])
-                if actor["role"] != "admin":
-                    for scope_id in sorted(set(data["scope_ids"])):
-                        store.require_scope_write(conn, user_id=str(actor["id"]), scope_id=scope_id)
+                # The plan names memories in every scope it covers, so being an
+                # administrator is no reason to be shown somebody else's.
+                for scope_id in sorted(set(data["scope_ids"])):
+                    store.require_scope_write(conn, user_id=str(actor["id"]), scope_id=scope_id)
 
             with conn.transaction():
                 consolidation_guard()

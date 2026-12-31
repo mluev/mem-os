@@ -41,11 +41,13 @@ Qdrant unavailability does not stop authoritative writes. The service reports th
 
 ## Ownership and trust
 
+An instance holds a personal workspace for each user and any number of organizations. Each is a root entity, and every scope lives under exactly one (decisions/0089). A personal workspace answers to its owner alone. An organization's members read and write everything in it, except projects restricted to the people listed on them. Nothing crosses from one workspace to another: not a memory, not a name, not an entry in the list an extraction chooses from.
+
 Every request resolves to exactly one principal, and every query that touches memory takes its scope set from that object. Nothing reads an owner from configuration.
 
-Two columns carry the model, and the distinction between them is the whole of it. `scope_id` is the entity whose space holds a row — the authorization boundary. `subject_id` is the entity a fact is *about* — attribution, carrying no permission. A user's private memory is a scope whose entity is that user; a fact about a teammate lives in the team scope with that teammate as subject, so team membership controls access independently of whom the fact describes. `author_id` records who wrote it.
+Two columns carry the model, and the distinction between them is the whole of it. `scope_id` is the entity whose space holds a row — the authorization boundary. `subject_id` is the entity a fact is *about* — attribution, carrying no permission. A user's private memory is a scope whose entity is that user; a fact about a colleague lives in the organization's scope with that colleague as subject, so membership controls access independently of whom the fact describes. `author_id` records who wrote it.
 
-**A scope the caller does not hold is refused, never filtered.** A scope named in a request that the principal does not belong to is `403`; a scope that does not exist is `404`. Filtering would make a forbidden scope indistinguishable from an empty one, which hides a permissions bug and an intrusion equally well. The one deliberate exception runs the other way: a memory fetched *by id* from a scope the caller cannot reach is `404`, never `403`, so the API cannot be used to discover that somebody else's fact exists.
+**A scope the caller does not hold is refused, never filtered.** Naming a restricted project in an organization the caller belongs to, or a colleague's private scope, is `403`; a scope that does not exist, or is in a workspace they are not in, is `404`. Filtering would make a forbidden scope indistinguishable from an empty one, which hides a permissions bug and an intrusion equally well. The one deliberate exception runs the other way: a memory fetched *by id* from a scope the caller cannot reach is `404`, never `403`, so the API cannot be used to discover that somebody else's fact exists.
 
 Session user, scope, and agent are fixed when the session is created and never move; extraction takes its authorization anchor from that row, so no request parameter can redirect a window into another person's memory. Provenance is a column no insert may omit: a fact supported only by assistant spans is refused at the write, and `assistant`/`agent` claims are excluded from normal retrieval.
 
@@ -53,6 +55,6 @@ Review status is orthogonal to all of it. Every automatic write is live immediat
 
 ## Extensibility
 
-Entities are the extension point. A project, product, company, or ad-hoc scope is a row with a slug, aliases, and members; it needs no new table, no new endpoint, and no migration. Aliases exist because conversation does not use slugs, and they are globally unique — if two entities answered to the same name, routing a fact about either would be a guess.
+Entities are the extension point. A project, product, company, or ad-hoc scope is a row with a slug, aliases, and members; it needs no new table, no new endpoint, and no migration. Aliases exist because conversation does not use slugs, and they are unique within a workspace — if two entities there answered to the same name, routing a fact about either would be a guess.
 
 Policies are versioned and immutable, optionally scoped: `NULL` is instance-wide, which is what the seeded `core-*` rows are. A measured ranking change is adopted by writing a new version and rolled back by naming the older id. Judge providers and rerankers are replaceable; the embedding model, its width, and its pinned revision are configuration, and changing any of them means a reindex rather than a restart.

@@ -72,8 +72,9 @@ Never invent credentials, identities, scopes, IDs, facts or sources.
 
 - **Scope** decides who can read a memory (a person's private scope or a shared
   entity such as a project). **Subject** only says whom it is about and grants
-  no access. A fact about a teammate belongs in the team's scope with that
-  teammate as subject.
+  no access. A fact about a colleague belongs in the organization's
+  scope with that colleague as subject. Each person also has a personal
+  workspace that nobody else can read.
 - Writes are private unless you pass `--scope` or the repository's
   `.memkit.toml` sets `entity` as the default. Share only what the user meant to
   share; when unsure, keep it private or ask.

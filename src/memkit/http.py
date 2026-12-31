@@ -21,9 +21,10 @@ from . import (
 )
 from .config import Settings, get_settings
 from .db import iso
-from .principal import Principal
+from .principal import Principal, UnknownScope
 
 SESSION_COOKIE = "memkit_session"
+WORKSPACE_HEADER = "X-Memkit-Workspace"
 _api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 logger = logging.getLogger(__name__)
@@ -51,6 +52,7 @@ def get_principal(
     x_api_key: Annotated[str | None, Depends(_api_key_header)] = None,
     memkit_session: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
     x_requested_with: Annotated[str | None, Header()] = None,
+    x_memkit_workspace: Annotated[str | None, Header()] = None,
     conn: psycopg.Connection = Depends(get_conn),
     settings: Settings = Depends(get_settings),
 ) -> Principal:
@@ -59,12 +61,15 @@ def get_principal(
     A key wins over a cookie when both are present: an agent that sends a key
     means to act as that key's user, and silently preferring an ambient browser
     session would be the more surprising of the two.
+
+    The workspace header narrows the request to one workspace. It selects among
+    those the caller already belongs to and can never add one.
     """
     if x_api_key:
         user_id = auth.resolve_api_key(conn, x_api_key)
         if user_id is None:
             raise HTTPException(401, "invalid or revoked API key")
-        return principal_module.load(conn, user_id, auth_kind="api_key")
+        return _load(conn, user_id, "api_key", x_memkit_workspace)
     if memkit_session:
         user_id = auth.resolve_session(conn, memkit_session, ttl_days=settings.session_ttl_days)
         if user_id is None:
@@ -74,14 +79,42 @@ def get_principal(
             # closed, so its absence on a mutation means the request did not
             # come from the dashboard.
             raise HTTPException(403, f"cookie-authenticated writes require {auth.CSRF_HEADER}")
-        return principal_module.load(conn, user_id, auth_kind="session")
+        return _load(conn, user_id, "session", x_memkit_workspace)
     raise HTTPException(401, "authentication required")
+
+
+def _load(
+    conn: psycopg.Connection, user_id: str, auth_kind: str, workspace: str | None
+) -> Principal:
+    try:
+        return principal_module.load(conn, user_id, auth_kind=auth_kind, workspace=workspace)
+    except UnknownScope as exc:
+        raise HTTPException(404, "unknown workspace") from exc
 
 
 def require_admin(principal: Principal = Depends(get_principal)) -> Principal:
     if not principal.is_admin:
         raise HTTPException(403, "administrator role required")
     return principal
+
+
+# Whose conversations a caller may open, as a predicate over a session `s`. Their
+# own, in any workspace this request looks in and they still belong to; and any
+# conversation held in a scope they can read, unless it predates sharing.
+SESSION_READABLE = """(
+    (s.user_id = %(user)s AND s.scope_id IN (
+        SELECT id FROM entities WHERE workspace_id = ANY(%(workspaces)s::uuid[])))
+    OR (NOT s.author_only AND s.scope_id = ANY(%(scopes)s::uuid[]))
+)"""
+
+
+def session_access(principal: Principal) -> dict[str, Any]:
+    """Parameters for `SESSION_READABLE`."""
+    return {
+        "user": principal.user_id,
+        "workspaces": principal.active_workspace_ids,
+        "scopes": principal.scopes(),
+    }
 
 
 def judge_configured(settings: Settings) -> bool:

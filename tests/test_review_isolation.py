@@ -37,7 +37,9 @@ class ReviewIsolationTest(ApiTestCase):
             json={"expected_revision": 1, "scope": self.team.project_id, "move_scope": True},
         )
         self.assertEqual(moved.status_code, 200, moved.text)
-        entities.remove_member(self.db, entity_id=self.team.project_id, user_id=self.team.bob_id)
+        entities.leave_organization(
+            self.db, organization_id=self.team.team_id, user_id=self.team.bob_id
+        )
         changed = self.client.patch(
             f"/v1/memories/{memory_id}",
             headers=self.auth,

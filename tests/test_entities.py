@@ -31,9 +31,19 @@ class UserScaffoldingTest(unittest.TestCase):
         self.assertEqual(own["kind"], "user")
         self.assertEqual(own["name"], "Alice Ivanova")
 
-    def test_creating_a_user_joins_them_to_the_team(self) -> None:
-        """The shared rules are not opt-in: a user who cannot read them would
-        silently get different behaviour from everyone else."""
+    def test_creating_a_user_joins_them_to_nothing(self) -> None:
+        """One instance serves people who share nothing, so an account reaches
+        its own workspace and no organization until somebody lets it into one."""
+        with self.conn.transaction():
+            carol = users.create(
+                self.conn, handle="carol", display_name="Carol Reyes", password=PASSWORD
+            )
+        carol_id = str(carol["id"])
+        own = entities.own_entity(self.conn, carol_id)
+        self.assertEqual(
+            [str(row["id"]) for row in entities.visible_to(self.conn, carol_id)], [str(own["id"])]
+        )
+        self.assertEqual(entities.organizations(self.conn, carol_id), [])
         handles = {row["handle"] for row in entities.members(self.conn, self.team.team_id)}
         self.assertEqual(handles, {"alice", "bob"})
 
@@ -54,7 +64,12 @@ class SlugTest(unittest.TestCase):
     def _create(self, name: str, **kw):
         with self.conn.transaction():
             return entities.create(
-                self.conn, kind="project", name=name, created_by=self.team.alice_id, **kw
+                self.conn,
+                kind="project",
+                name=name,
+                workspace_id=self.team.team_id,
+                created_by=self.team.alice_id,
+                **kw,
             )
 
     def test_a_slug_is_derived_from_the_name(self) -> None:
@@ -87,9 +102,15 @@ class AliasTest(unittest.TestCase):
                 self.conn,
                 kind="project",
                 name=name,
+                workspace_id=self.team.team_id,
                 created_by=self.team.alice_id,
                 aliases=aliases or [],
             )
+
+    def _resolve(self, name: str):
+        return entities.resolve_alias(
+            self.conn, name, user_id=self.team.alice_id, workspace_id=self.team.team_id
+        )
 
     def test_an_alias_is_claimed_by_the_first_entity_only(self) -> None:
         """Two entities answering to one name makes routing undecidable."""
@@ -100,14 +121,14 @@ class AliasTest(unittest.TestCase):
                 self.conn, entity_id=str(second["id"]), aliases=["магазин"]
             )
         self.assertEqual(added, [])
-        resolved = entities.resolve_alias(self.conn, "магазин")
+        resolved = self._resolve("магазин")
         self.assertEqual(str(resolved["id"]), str(first["id"]))
 
     def test_alias_matching_folds_cyrillic_case(self) -> None:
         """Case folding, not lowering: Cyrillic is why the distinction matters."""
         project = self._project("Sasha's desk", aliases=["Саша"])
         for spelling in ("Саша", "САША", "саша", "  саша  "):
-            resolved = entities.resolve_alias(self.conn, spelling)
+            resolved = self._resolve(spelling)
             self.assertIsNotNone(resolved, spelling)
             self.assertEqual(str(resolved["id"]), str(project["id"]), spelling)
 
@@ -126,7 +147,7 @@ class AliasTest(unittest.TestCase):
         """
         self._project("Sasha's desk", aliases=["Саша"])
         for near_miss in ("Сашка", "Саш", "Сашa", "sasha"):
-            self.assertIsNone(entities.resolve_alias(self.conn, near_miss), near_miss)
+            self.assertIsNone(self._resolve(near_miss), near_miss)
 
     def test_an_archived_entity_stops_answering_to_its_name(self) -> None:
         project = self._project("Shop", aliases=["магазин"])
@@ -134,7 +155,7 @@ class AliasTest(unittest.TestCase):
             self.conn.execute(
                 "UPDATE entities SET archived_at=now() WHERE id=%s", (str(project["id"]),)
             )
-        self.assertIsNone(entities.resolve_alias(self.conn, "магазин"))
+        self.assertIsNone(self._resolve("магазин"))
 
     def test_removing_an_alias_frees_it_for_another_entity(self) -> None:
         first = self._project("Shop", aliases=["магазин"])
@@ -144,7 +165,7 @@ class AliasTest(unittest.TestCase):
                 entities.remove_alias(self.conn, entity_id=str(first["id"]), alias="МАГАЗИН")
             )
             entities.add_aliases(self.conn, entity_id=str(second["id"]), aliases=["магазин"])
-        resolved = entities.resolve_alias(self.conn, "магазин")
+        resolved = self._resolve("магазин")
         self.assertEqual(str(resolved["id"]), str(second["id"]))
 
 
@@ -235,10 +256,23 @@ class PromptBlockTest(unittest.TestCase):
     def tearDown(self) -> None:
         self.conn.close()
 
+    def _block(self, **kw):
+        return entities.for_prompt(
+            self.conn, user_id=self.team.alice_id, workspace_id=self.team.team_id, **kw
+        )
+
+    def test_a_personal_conversation_is_shown_nothing_of_the_organization(self) -> None:
+        """An operation can only name what is listed, so this is what keeps a
+        private remark from being filed where colleagues read it."""
+        block = entities.for_prompt(
+            self.conn, user_id=self.team.alice_id, workspace_id=self.team.scope_of("alice")
+        )
+        self.assertEqual([item["name"] for item in block], ["Alice Ivanova"])
+
     def test_the_speaker_and_the_team_come_first(self) -> None:
         """Order is the contract: the block is capped, and operations refer to
         positions in it, so the speaker must never be the entry that is cut."""
-        block = entities.for_prompt(self.conn, user_id=self.team.alice_id)
+        block = self._block()
         self.assertEqual(block[0]["label"], "you, the speaker")
         self.assertEqual(block[0]["name"], "Alice Ivanova")
         self.assertEqual(block[1]["kind"], "team")
@@ -246,21 +280,17 @@ class PromptBlockTest(unittest.TestCase):
         self.assertEqual(labels.index("project") < labels.index("teammate"), True)
 
     def test_every_entry_carries_the_names_people_actually_say(self) -> None:
-        project = next(
-            item
-            for item in entities.for_prompt(self.conn, user_id=self.team.alice_id)
-            if item["kind"] == "project"
-        )
+        project = next(item for item in self._block() if item["kind"] == "project")
         self.assertEqual(project["aliases"], ["memkit"])
 
     def test_the_entity_a_name_belongs_to_is_never_repeated(self) -> None:
-        block = entities.for_prompt(self.conn, user_id=self.team.alice_id)
+        block = self._block()
         ids = [item["id"] for item in block]
         self.assertEqual(len(ids), len(set(ids)))
 
     def test_the_block_is_numbered_from_one(self) -> None:
         """The model may answer only with numbers, so they have to be there."""
-        block = entities.for_prompt(self.conn, user_id=self.team.alice_id)
+        block = self._block()
         rendered = judge.render_entities([{**item, "ref": i + 1} for i, item in enumerate(block)])
         lines = rendered.splitlines()
         self.assertEqual(len(lines), len(block))
@@ -274,11 +304,10 @@ class PromptBlockTest(unittest.TestCase):
                     self.conn,
                     kind="project",
                     name=f"Project {index}",
+                    workspace_id=self.team.team_id,
                     created_by=self.team.alice_id,
                 )
-        self.assertEqual(
-            len(entities.for_prompt(self.conn, user_id=self.team.alice_id, limit=3)), 3
-        )
+        self.assertEqual(len(self._block(limit=3)), 3)
 
     def test_a_second_instance_of_a_handle_is_refused(self) -> None:
         """Handles are how a person is named at the door; two would be a fork."""

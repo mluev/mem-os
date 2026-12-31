@@ -116,7 +116,7 @@ def test_remote_restore_migrates_v1_then_replays_latest_erasure(managed_database
     target = managed_database
     privacy.initialize_erasure_manifest(tmp_path / "backups", [])
     with db.connect(target) as conn:
-        team = seed_team(conn)
+        team = seed_team(conn, bob_role="owner")
         scope = team.scope_of("alice")
         store.add_memory(
             conn, scope_id=scope, author_id=team.alice_id, text="erase this", kind="fact"

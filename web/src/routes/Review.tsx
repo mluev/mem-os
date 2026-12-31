@@ -237,7 +237,7 @@ export function Review() {
       toast.success(action === "link_entity" ? `Linked to ${entity}` : "Dismissed", {
         description:
           action === "link_entity"
-            ? "The fact moved to the team scope and the alias is learned."
+            ? "The fact is now about them, and the name is learned."
             : undefined,
       });
     },

@@ -1,6 +1,6 @@
 # Upgrade, backup, and recovery
 
-These procedures target one self-hosted team. PostgreSQL is authoritative; Qdrant can be rebuilt. Keep the database, backup volume, and erasure receipts on durable storage, with a separately retained copy of the latest backup directory. A volume survives container replacement; it does not protect against losing the host.
+These procedures target one self-hosted instance, which may hold several organizations. PostgreSQL is authoritative; Qdrant can be rebuilt. Keep the database, backup volume, and erasure receipts on durable storage, with a separately retained copy of the latest backup directory. A volume survives container replacement; it does not protect against losing the host.
 
 ## Upgrade from schema v1
 
@@ -18,6 +18,27 @@ Before deployment, retain a verified schema-v2-compatible application rollback a
 Schema v3 (decisions/0075–0078) is additive and applied on start like v2. It adds nullable time columns and backfills two of them in one statement each: `document_date` from each memory's earliest cited message, and `source_count` from the distinct sessions it cites. On a large store run the upgrade with traffic withheld and take a protected archive first, exactly as for v2. A schema-v2 binary refuses a v3 database, so retain a v3-compatible build for application rollback. After the upgrade, run `memkit reindex` so every Qdrant payload carries the new date fields; retrieval reads them from Postgres either way, so search is correct before the reindex finishes.
 
 Defaults do not change: the extractor stays on prompt v10, search on `neutral-v1`, and dreaming is off. Each new behaviour is opt-in until the public benchmark has measured it: `MEMKIT_PROMPT_VERSION=v11` for episodes, event dates and supersession; `policy_id: core-retrieval-v2` per search; `MEMKIT_DREAMING=after_extraction` to queue dreaming after each extraction. Dreaming and query rewriting spend the same monthly ceiling as extraction.
+
+## Upgrade from schema v3 to v4
+
+Schema v4 (decisions/0089) lets one instance hold several organizations. It is applied on start like v3; take a protected archive first and keep a v4-compatible build, because an older binary refuses the new schema.
+
+What the upgrade does to existing data:
+
+- The team becomes the first organization, with the same members. Administrators become its owners.
+- Its projects move into it. Projects everyone could see are now writable by every member who is not listed as a viewer. Projects restricted to their members stay restricted.
+- Full transcripts of conversations already held in shared scopes stay with their author. Memories extracted from them are shared as before, and conversations started after the upgrade are open to the organization.
+
+What changes for people:
+
+- A new account belongs to no organization, and a new instance has none. Create one with `memkit organizations create "Acme" --owner alice` and add people with `memkit organizations member acme --user bob`. `MEMKIT_TEAM_NAME` is no longer read.
+- A conversation is personal unless its scope or `X-Memkit-Workspace` says otherwise. A repository name no longer routes a conversation into an organization that was not selected.
+- Administrators no longer read other people's transcripts, model runs or job results, and cannot create keys for them. They still manage accounts and revoke keys.
+- `memkit erase` refuses to erase the only owner of an organization that has other members. Make somebody else an owner first.
+
+`memkit doctor` reports organizations that have no owner, which replaying an erasure onto an older backup can leave behind; repair one with `memkit organizations member <slug> --user <handle> --role owner`.
+
+`MEMKIT_WORKSPACE_MONTHLY_COST_LIMIT_USD` sets a ceiling for each workspace under the instance's own. It is 0, meaning none, until set.
 
 ## Opt-in switches (October 2026)
 

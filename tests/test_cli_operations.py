@@ -17,6 +17,7 @@ import argparse
 import contextlib
 import io
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -69,6 +70,32 @@ class CliCase(unittest.TestCase):
         start = min((index for index in (out.find("{"), out.find("[")) if index >= 0), default=-1)
         self.assertGreaterEqual(start, 0, out)
         return json.loads(out[start:])
+
+
+class InstallerBootstrapTest(CliCase):
+    def test_the_installer_creates_the_first_account_on_this_server(self) -> None:
+        """`memos server install` runs this script inside the server's image.
+
+        It is shipped with the CLI and calls the service's own modules, so a
+        renamed function would otherwise be found by somebody installing.
+        """
+        worker = Path(__file__).resolve().parents[1] / "cli/src/memos_cli/assets/server_worker.py"
+        source = worker.read_text()
+        script = source.split('BOOTSTRAP = """', 1)[1].split('"""', 1)[0]
+        db.truncate_all(self.conn)
+        for expected in ("key", "existing"):
+            done = subprocess.run(  # noqa: S603
+                [sys.executable, "-c", script],
+                input=json.dumps({"handle": "first", "password": PASSWORD}),
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertIn(expected, json.loads(done.stdout))
+        first = users.by_handle(self.conn, "first")
+        self.assertEqual(first["role"], "admin")
+        self.assertEqual(entities.organizations(self.conn, str(first["id"])), [])
 
 
 class DiagnosticsTest(CliCase):
@@ -191,6 +218,7 @@ class EntitiesTest(CliCase):
             cli.cmd_entities_create,
             name="Магазин",
             kind="project",
+            workspace="test-team",
             slug=None,
             description="the shop",
             alias=["shop"],
@@ -198,7 +226,9 @@ class EntitiesTest(CliCase):
         )
         self.assertEqual(created["kind"], "project")
         for spelling in ("Магазин", "магазин", "shop"):
-            resolved = entities.resolve_alias(self.conn, spelling)
+            resolved = entities.resolve_alias(
+                self.conn, spelling, user_id=self.team.alice_id, workspace_id=self.team.team_id
+            )
             self.assertEqual(str(resolved["id"]), created["id"], spelling)
 
     def test_entities_list_shows_what_each_one_answers_to(self) -> None:
@@ -207,13 +237,25 @@ class EntitiesTest(CliCase):
 
     def test_membership_can_be_granted_and_taken_away(self) -> None:
         self.payload(
-            cli.cmd_entities_member, slug="mem-os", user="bob", role="viewer", remove=False
+            cli.cmd_entities_member,
+            slug="mem-os",
+            workspace="test-team",
+            user="bob",
+            role="viewer",
+            remove=False,
         )
         roles = {
             row["handle"]: row["role"] for row in entities.members(self.conn, self.team.project_id)
         }
         self.assertEqual(roles["bob"], "viewer")
-        self.payload(cli.cmd_entities_member, slug="mem-os", user="bob", role="member", remove=True)
+        self.payload(
+            cli.cmd_entities_member,
+            slug="mem-os",
+            workspace="test-team",
+            user="bob",
+            role="member",
+            remove=True,
+        )
         self.assertNotIn(
             "bob", {row["handle"] for row in entities.members(self.conn, self.team.project_id)}
         )
@@ -221,7 +263,12 @@ class EntitiesTest(CliCase):
     def test_an_unknown_entity_is_named_in_the_error(self) -> None:
         with self.assertRaises(SystemExit):
             self.run_cli(
-                cli.cmd_entities_member, slug="nope", user="bob", role="member", remove=False
+                cli.cmd_entities_member,
+                slug="nope",
+                workspace="test-team",
+                user="bob",
+                role="member",
+                remove=False,
             )
 
 
@@ -248,7 +295,12 @@ class IngestTest(CliCase):
 
     def test_a_missing_transcript_directory_is_reported_not_created(self) -> None:
         code, _ = self.run_cli(
-            cli.cmd_import, root=str(self.tmp / "missing"), limit=0, dry_run=False, user=None
+            cli.cmd_import,
+            root=str(self.tmp / "missing"),
+            limit=0,
+            dry_run=False,
+            user=None,
+            workspace=None,
         )
         self.assertEqual(code, 1)
 
@@ -256,34 +308,49 @@ class IngestTest(CliCase):
         root = self.tmp / "transcripts"
         root.mkdir()
         self.enterContext(patch.object(cli, "iter_turns", lambda root, stats: [self._turn()]))
-        code, out = self.run_cli(cli.cmd_import, root=str(root), limit=0, dry_run=True, user=None)
+        code, out = self.run_cli(
+            cli.cmd_import, root=str(root), limit=0, dry_run=True, user=None, workspace=None
+        )
         self.assertEqual(code, 0)
         self.assertIn("nothing written", out)
         self.assertEqual(self.conn.execute("SELECT count(*) AS n FROM messages").fetchone()["n"], 0)
 
+    def _import(self, *, workspace: str | None, **turn) -> str:
+        """Import one turn as Alice; the scope lives on the session it opened."""
+        root = self.tmp / "transcripts"
+        root.mkdir()
+        self.enterContext(patch.object(cli, "iter_turns", lambda root, stats: [self._turn(**turn)]))
+        self._stub_index()
+        report = self.payload(
+            cli.cmd_import,
+            root=str(root),
+            limit=0,
+            dry_run=False,
+            user="alice",
+            workspace=workspace,
+        )
+        self.assertEqual(report["stored"], 1)
+        row = self.conn.execute("SELECT * FROM sessions WHERE id='s-import'").fetchone()
+        return str(row["scope_id"])
+
     def test_a_transcript_lands_in_the_project_its_workspace_names(self) -> None:
         """The repository a session ran in is the scope claim, when an entity
-        answers to that name and the importer's user may write there."""
-        root = self.tmp / "transcripts"
-        root.mkdir()
-        self.enterContext(patch.object(cli, "iter_turns", lambda root, stats: [self._turn()]))
-        self._stub_index()
-        report = self.payload(cli.cmd_import, root=str(root), limit=0, dry_run=False, user="alice")
-        self.assertEqual(report["stored"], 1)
-        # The scope lives on the session the turn opened, not on the row.
-        row = self.conn.execute("SELECT * FROM sessions WHERE id='s-import'").fetchone()
-        self.assertEqual(str(row["scope_id"]), self.team.project_id)
+        in the selected organization answers to that name."""
+        self.assertEqual(self._import(workspace="test-team"), self.team.project_id)
 
-    def test_an_unknown_workspace_keeps_the_transcript_private(self) -> None:
-        root = self.tmp / "transcripts"
-        root.mkdir()
-        self.enterContext(
-            patch.object(cli, "iter_turns", lambda root, stats: [self._turn(project="unheard-of")])
+    def test_an_unselected_organization_never_attracts_a_transcript(self) -> None:
+        """A colleague chooses a project's aliases. If matching one were enough,
+        naming a project after somebody's private repository would publish it."""
+        self.assertEqual(self._import(workspace=None), self.team.scope_of("alice"))
+
+    def test_an_unknown_repository_keeps_the_transcript_private(self) -> None:
+        self.assertEqual(
+            self._import(workspace=None, project="unheard-of"), self.team.scope_of("alice")
         )
-        self._stub_index()
-        self.payload(cli.cmd_import, root=str(root), limit=0, dry_run=False, user="alice")
-        row = self.conn.execute("SELECT * FROM sessions WHERE id='s-import'").fetchone()
-        self.assertEqual(str(row["scope_id"]), self.team.scope_of("alice"))
+
+    def test_importing_into_somebody_elses_workspace_is_refused(self) -> None:
+        with self.assertRaises(SystemExit):
+            self._import(workspace="bob-petrov")
 
     def test_importing_a_missing_legacy_database_fails_loudly(self) -> None:
         with self.assertRaises(SystemExit):
@@ -507,10 +574,23 @@ class ParserTest(unittest.TestCase):
         ["users", "disable", "carol"],
         ["api-keys", "create", "--user", "carol"],
         ["api-keys", "revoke", "key-1"],
-        ["entities", "create", "Shop", "--alias", "shop"],
+        ["organizations", "create", "Acme", "--owner", "carol", "--slug", "acme"],
+        ["organizations", "list"],
+        ["organizations", "member", "acme", "--user", "carol", "--role", "owner"],
+        ["entities", "create", "Shop", "--alias", "shop", "--workspace", "acme"],
         ["entities", "list"],
-        ["entities", "member", "shop", "--user", "carol", "--role", "viewer"],
-        ["import-claude-code", "--dry-run"],
+        [
+            "entities",
+            "member",
+            "shop",
+            "--workspace",
+            "acme",
+            "--user",
+            "carol",
+            "--role",
+            "viewer",
+        ],
+        ["import-claude-code", "--dry-run", "--workspace", "acme"],
         ["import-sqlite", "old.db", "--pending"],
         ["drain-index", "--retry-now"],
         ["reindex"],

@@ -489,6 +489,7 @@ def extract(
     agent_id: str | None = None,
     version: str | None = None,
     user_id: str | None = None,
+    scope_id: str | None = None,
     job_id: str | None = None,
     prior: list[Any] | None = None,
 ) -> JudgeResult:
@@ -561,6 +562,8 @@ def extract(
             amount_usd=maximum_cost,
             limit_usd=monthly_limit_usd,
             job_id=job_id,
+            user_id=user_id,
+            scope_id=scope_id,
         )
     except jobs.BudgetExceeded:
         return JudgeResult([], None, 0, 0, 0.0, 0, error="monthly_cost_limit_reached")
@@ -647,13 +650,14 @@ def extract(
     with conn.transaction():
         run = conn.execute(
             """INSERT INTO judge_runs
-               (user_id,job_id,kind,model,prompt_version,input,output,error,
+               (user_id,job_id,workspace_id,kind,model,prompt_version,input,output,error,
                 input_tokens,output_tokens,cost_usd,latency_ms,created_at)
-               VALUES (%s,%s,'extract',%s,%s,%s,%s,%s,%s,%s,%s,%s,now())
+               VALUES (%s,%s,(SELECT workspace_id FROM entities WHERE id=%s),'extract',%s,%s,%s,%s,%s,%s,%s,%s,%s,now())
                RETURNING id""",
             (
                 user_id,
                 job_id,
+                scope_id,
                 model,
                 active_version,
                 Jsonb(payload),
@@ -715,6 +719,7 @@ def structured_call(
     location: str = "",
     max_output_tokens: int = 2048,
     user_id: str | None = None,
+    scope_id: str | None = None,
     job_id: str | None = None,
     record_output: bool = True,
 ) -> StructuredResult:
@@ -741,6 +746,7 @@ def structured_call(
             limit_usd=monthly_limit_usd,
             job_id=job_id,
             user_id=user_id,
+            scope_id=scope_id,
         )
     except jobs.BudgetExceeded:
         return StructuredResult(None, None, 0.0, error="monthly_cost_limit_reached")
@@ -777,13 +783,14 @@ def structured_call(
     with conn.transaction():
         run = conn.execute(
             """INSERT INTO judge_runs
-               (user_id,job_id,kind,model,prompt_version,input,output,error,
+               (user_id,job_id,workspace_id,kind,model,prompt_version,input,output,error,
                 input_tokens,output_tokens,cost_usd,latency_ms,created_at)
-               VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,now())
+               VALUES (%s,%s,(SELECT workspace_id FROM entities WHERE id=%s),%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,now())
                RETURNING id""",
             (
                 user_id,
                 job_id,
+                scope_id,
                 kind,
                 model,
                 prompt_version,

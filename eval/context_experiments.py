@@ -110,7 +110,6 @@ def prepare(data, split):
             warnings.filterwarnings("ignore", message="Payload indexes have no effect.*")
             vectors.ensure_collections(index)
         with conn.transaction():
-            entities.ensure_team(conn, name="Fictional context evaluation")
             user = users.create(
                 conn,
                 handle="fictional-context",

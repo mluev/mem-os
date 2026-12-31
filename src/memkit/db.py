@@ -42,7 +42,7 @@ from psycopg_pool import ConnectionPool as _PsycopgPool
 
 logger = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 DDL_V1 = """
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
@@ -531,7 +531,124 @@ CREATE TABLE memory_relations (
 CREATE INDEX memory_relations_to ON memory_relations(to_id, relation);
 """
 
-MIGRATIONS: dict[int, str] = {1: DDL_V1, 2: DDL_V2, 3: DDL_V3}
+# Version 4: workspaces (docs/plans/2026-12-31-organizations-design.md).
+#
+# A workspace is a root entity: a `user` entity is that person's personal
+# workspace, a `team` entity is an organization. `workspace_id` names the root
+# an entity lives under; a root names itself. Names are unique per workspace,
+# except root slugs, which appear in dashboard URLs.
+#
+# Nothing here widens who may read an existing row. The single team becomes the
+# first organization with its present members. Projects visible only to their
+# listed members stay that way. The full transcript of a conversation already
+# captured in a shared scope was readable by its author alone, so it is marked
+# `author_only`; cited excerpts and raw passages keep the scope rule they had.
+# Only conversations begun from now on are shared whole with the organization.
+#
+# An alias row's workspace is where the name is used, which for a person may be
+# an organization they belong to: "Саша" can mean a different member in each.
+#
+# The trigger is the database's own check that a fact in an organization is
+# never about somebody or something outside it. A personal memory may be about
+# anything in a workspace its owner belongs to.
+DDL_V4 = """
+DROP INDEX entities_single_team;
+ALTER TABLE entities ADD COLUMN workspace_id uuid REFERENCES entities;
+UPDATE entities SET workspace_id = id WHERE kind IN ('user','team');
+UPDATE entities e SET workspace_id = COALESCE(
+    (SELECT t.id FROM entities t WHERE t.kind = 'team'),
+    (SELECT o.id FROM entities o WHERE o.user_id = e.created_by))
+ WHERE e.workspace_id IS NULL;
+ALTER TABLE entities ALTER COLUMN workspace_id SET NOT NULL;
+ALTER TABLE entities ALTER COLUMN visibility SET DEFAULT 'team';
+ALTER TABLE entities ADD CONSTRAINT entities_workspace_root
+    CHECK ((kind IN ('user','team')) = (workspace_id = id));
+ALTER TABLE entities DROP CONSTRAINT entities_slug_key;
+ALTER TABLE entities ADD CONSTRAINT entities_workspace_slug UNIQUE (workspace_id, slug);
+CREATE UNIQUE INDEX entities_root_slug ON entities(slug) WHERE workspace_id = id;
+
+UPDATE memberships m SET role = 'owner'
+  FROM entities e, users u
+ WHERE e.id = m.entity_id AND e.kind = 'team' AND u.id = m.user_id AND u.role = 'admin';
+
+ALTER TABLE entity_aliases
+    ADD COLUMN workspace_id uuid REFERENCES entities ON DELETE CASCADE;
+UPDATE entity_aliases a SET workspace_id = e.workspace_id
+  FROM entities e WHERE e.id = a.entity_id;
+ALTER TABLE entity_aliases ALTER COLUMN workspace_id SET NOT NULL;
+ALTER TABLE entity_aliases DROP CONSTRAINT entity_aliases_pkey;
+ALTER TABLE entity_aliases ADD PRIMARY KEY (workspace_id, alias_norm);
+
+ALTER TABLE sessions ADD COLUMN author_only boolean NOT NULL DEFAULT false;
+UPDATE sessions s SET author_only = true
+  FROM entities e WHERE e.id = s.scope_id AND e.kind <> 'user';
+CREATE INDEX sessions_scope ON sessions(scope_id, started_at DESC);
+
+ALTER TABLE judge_runs
+    ADD COLUMN workspace_id uuid REFERENCES entities ON DELETE SET NULL;
+ALTER TABLE budget_reservations
+    ADD COLUMN workspace_id uuid REFERENCES entities ON DELETE SET NULL;
+CREATE INDEX judge_runs_workspace ON judge_runs(workspace_id, created_at);
+
+CREATE FUNCTION memkit_check_workspace_root() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF NEW.workspace_id <> NEW.id AND NOT EXISTS (
+        SELECT 1 FROM entities r WHERE r.id = NEW.workspace_id AND r.kind IN ('user','team')
+    ) THEN
+        RAISE EXCEPTION 'workspace % is not a user or an organization', NEW.workspace_id
+            USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END $$;
+CREATE TRIGGER entities_workspace_is_root
+    BEFORE INSERT OR UPDATE OF workspace_id ON entities
+    FOR EACH ROW EXECUTE FUNCTION memkit_check_workspace_root();
+
+CREATE FUNCTION memkit_subject_allowed(scope uuid, subject uuid) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+    SELECT EXISTS (
+        SELECT 1
+          FROM entities s
+          JOIN entities root ON root.id = s.workspace_id
+          JOIN entities about ON about.id = subject
+         WHERE s.id = scope
+           AND (about.workspace_id = root.id
+                OR (root.kind = 'team' AND about.kind = 'user' AND EXISTS (
+                    SELECT 1 FROM memberships m
+                     WHERE m.entity_id = root.id AND m.user_id = about.user_id))
+                OR (root.kind = 'user' AND EXISTS (
+                    SELECT 1 FROM memberships mine
+                      JOIN entities org ON org.id = mine.entity_id AND org.kind = 'team'
+                     WHERE mine.user_id = root.user_id
+                       AND (org.id = about.workspace_id
+                            OR (about.kind = 'user' AND EXISTS (
+                                SELECT 1 FROM memberships theirs
+                                 WHERE theirs.entity_id = org.id
+                                   AND theirs.user_id = about.user_id)))))))
+$$;
+
+CREATE FUNCTION memkit_check_subject() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF NEW.subject_id IS NULL THEN
+        RETURN NEW;
+    END IF;
+    -- An edit that moves neither end keeps a fact about someone who has left.
+    IF TG_OP = 'UPDATE' AND NEW.subject_id IS NOT DISTINCT FROM OLD.subject_id
+       AND NEW.scope_id = OLD.scope_id THEN
+        RETURN NEW;
+    END IF;
+    IF NOT memkit_subject_allowed(NEW.scope_id, NEW.subject_id) THEN
+        RAISE EXCEPTION 'subject % is outside the workspace of scope %',
+            NEW.subject_id, NEW.scope_id USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END $$;
+CREATE TRIGGER memories_subject_in_workspace
+    BEFORE INSERT OR UPDATE OF scope_id, subject_id ON memories
+    FOR EACH ROW EXECUTE FUNCTION memkit_check_subject();
+"""
+
+MIGRATIONS: dict[int, str] = {1: DDL_V1, 2: DDL_V2, 3: DDL_V3, 4: DDL_V4}
 MIGRATION_CHECKSUMS = {
     version: sha256(ddl.encode()).hexdigest() for version, ddl in MIGRATIONS.items()
 }

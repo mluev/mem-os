@@ -10,12 +10,18 @@ A **session cookie** (`memkit_session`, HttpOnly, Secure, SameSite=Lax, sliding 
 
 `POST /v1/auth/login` counts failures per handle and per address and answers identically either way, so it cannot be used to discover which handles exist; five failures in a minute return `429`. Changing a password revokes every other session.
 
+## Selecting a workspace
+
+`X-Memkit-Workspace` names one workspace by slug or id, or `personal`. It narrows everything the request can reach to that workspace and makes it the destination of a write that names no scope. It can only select a workspace the caller is already in; any other value is `404`. Without the header a read covers every workspace the caller belongs to and a write is personal. `GET /v1/auth/me` lists them under `workspaces`.
+
+A scope or subject is a slug, an entity id, or `workspace/slug`. A slug that exists in several of the caller's workspaces is `409` until one is named, and so is the word `team` for someone in several organizations. A conversation stays in the workspace it began in, so continuing it with another one selected is `409`.
+
 ## Groups
 
 - auth: login, logout, `GET /v1/auth/me` (principal, scopes, and which are writable), password change;
-- users: list, create, patch (display name, role, disabled). Creating and patching are administrator-only, and the last enabled administrator cannot be disabled. Listing is not: a team memory system is unusable if you cannot see who your teammates are, and any of them can be named as a subject. Only identity is returned, never a credential;
-- api-keys: list, create, revoke. A user manages their own; an administrator may mint for another. The secret is returned once;
-- entities: list, create, get, patch, archive, aliases, members, `POST /v1/entities/resolve` (a conversational name to an entity), and `GET /v1/entities/{slug}/profile` (what the team knows *about* this entity, and what lives *in* its scope);
+- users: list, create, patch (display name, role, disabled). Creating and patching are administrator-only, and the last enabled administrator cannot be disabled. Listing is not: shared memory is unusable if you cannot see who your colleagues are. It returns the people the caller shares an organization with; an administrator also sees every account. Email and key activity are shown only to the person and to an administrator;
+- api-keys: list, create, revoke. Only the person a key belongs to can create it, because it opens everything they can reach; an administrator may revoke any. The secret is returned once;
+- entities: list, create, get, patch, archive, aliases, members, `POST /v1/entities/resolve` (a conversational name to an entity), and `GET /v1/entities/{slug}/profile` (what the caller's workspaces know *about* this entity, and what lives *in* its scope). An entity is created in the selected workspace. Only an owner of it or of its organization changes who can see it;
 - evidence: `POST /v1/evidence/events`, `POST /v1/evidence/events:batch` (up to 100), session close;
 - memory: create, patch, archive, restore, review, list, get, sources, history, `POST /v1/memories/search`, `POST /v1/memories/forget` (by request or ids, dry run by default), retrieval runs, and scoped feedback;
 - dreaming: `POST /v1/dream` queues a link-and-infer pass over one writable scope (decisions/0078); a dry run unless `dry_run` is false, and refused when no judge model is configured;
@@ -25,11 +31,11 @@ A **session cookie** (`memkit_session`, HttpOnly, Secure, SameSite=Lax, sliding 
 - policies: list, create (administrator);
 - privacy: `POST /v1/export`, `POST /v1/users/{id}/erase` with `confirm="ERASE ALL DATA"`;
 - jobs: list, get, cancel, plus reindex, consolidation, and re-extraction planning;
-- operations: administrator health, metrics, backup listing, sessions, messages, and model runs.
+- operations: administrator health, metrics and backup listing; sessions and messages in scopes the caller can read; and the caller's own model runs. An administrator sees that other people's jobs and model calls ran and what they cost, never what they said.
 
 ## Behaviour the schema does not state
 
-A scope named in a request that the caller does not hold is `403`; a scope that does not exist is `404`. A memory fetched by id from an unreachable scope is `404`, never `403` — otherwise the API is an existence oracle for other people's facts. A memory the caller can read but not write is `403` on mutation, which is a different fact about a row they were allowed to see.
+A scope named in a request that the caller does not hold is `403` when it is in an organization they belong to, or is a colleague's private scope. One that does not exist, or is in a workspace they are not in, is `404`. A memory about something outside its workspace is `422`. A memory fetched by id from an unreachable scope is `404`, never `403` — otherwise the API is an existence oracle for other people's facts. A memory the caller can read but not write is `403` on mutation, which is a different fact about a row they were allowed to see.
 
 Memory patches require `expected_revision` and return `409` when the row has moved underneath them; `POST /v1/memories/{id}/review` accepts an optional one. Every write bumps the revision and appends an immutable revision row, so a correction found by searching can be applied from the search result — which is why search returns `revision`. Moving a memory between scopes requires `move_scope=true` and changing its context requires `move_context=true`: both change who can read a fact, so they are said out loud rather than inferred from a field appearing in a patch.
 

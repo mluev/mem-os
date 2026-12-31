@@ -21,7 +21,12 @@ MAX_REWRITE_CHARS = 512
 
 
 def rewrites(
-    conn: psycopg.Connection, query: str, *, settings: Any, user_id: str | None
+    conn: psycopg.Connection,
+    query: str,
+    *,
+    settings: Any,
+    user_id: str | None,
+    scope_id: str | None = None,
 ) -> tuple[list[str], str | None]:
     """Up to three distinct rewrites of `query`, and why there are none if so."""
     if not judge_configured(settings):
@@ -42,6 +47,7 @@ def rewrites(
         location=settings.vertex_location,
         max_output_tokens=512,
         user_id=user_id,
+        scope_id=scope_id,
         record_output=False,
     )
     if result.error or result.raw is None:
