@@ -1,0 +1,10 @@
+[Unit]
+Description=Create and prune a verified Mem OS database backup
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/mem-os
+ExecStart=/usr/bin/docker compose exec -T app memkit backup create
+ExecStart=/usr/bin/docker compose exec -T app memkit backup prune

@@ -1,0 +1,9 @@
+{$MEMOS_DOMAIN} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	# The app checks Content-Length; this also covers chunked bodies.
+	request_body {
+		max_size 2MB
+	}
+	reverse_proxy app:8077
+}
