@@ -727,6 +727,7 @@ body { background: var(--bg); font-size: 14px; }
 }
 .list-primary strong { font-size: 12px; }
 .list-primary span { font-size: 10px; }
+.list-primary strong span { display: inline-flex; margin-top: 0; vertical-align: middle; }
 .list-metric, .list-metric strong { font-size: 10px; }
 .detail-grid { gap: 20px; }
 .op-card { padding: 19px 21px; }
@@ -1256,8 +1257,8 @@ body { background: var(--bg); font-size: 14px; }
 }
 @media (max-width: 760px) {
   .app-shell { display: block; }
-  .sidebar { position: fixed; left: 0; transform: translateX(-102%); width: 260px; transition: transform 180ms var(--ease); box-shadow: 20px 0 60px rgb(0 0 0 / .28); }
-  .sidebar-open { transform: translateX(0); }
+  .sidebar { position: fixed; left: 0; transform: translateX(-102%); width: 260px; transition: transform 180ms var(--ease); }
+  .sidebar-open { transform: translateX(0); box-shadow: 20px 0 60px rgb(0 0 0 / .28); }
   .sidebar-scrim {
     display: block;
     position: fixed;
@@ -1314,6 +1315,8 @@ body { background: var(--bg); font-size: 14px; }
 
 /* Sidebar identity and the review badge. */
 .identity {
+  margin-top: 0.875rem;
+  padding: 0 0.5rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1334,7 +1337,7 @@ body { background: var(--bg); font-size: 14px; }
   padding: 0 0.375rem;
   border-radius: 999px;
   background: var(--accent);
-  color: var(--accent-contrast, #fff);
+  color: var(--accent-ink);
   font-size: 0.6875rem;
   font-weight: 600;
   line-height: 1.25rem;
@@ -1353,7 +1356,7 @@ body { background: var(--bg); font-size: 14px; }
   align-items: center;
   gap: 0.25rem;
   padding: 0.125rem 0.5rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line-strong);
   border-radius: 999px;
   font-size: 0.75rem;
 }
@@ -1365,16 +1368,16 @@ body { background: var(--bg); font-size: 14px; }
   color: var(--muted);
   cursor: pointer;
 }
-.chip button:hover { color: var(--fg); }
+.chip button:hover { color: var(--ink); }
 
 /* A minted key: shown once, so it must be selectable and unambiguous. */
 .secret {
   overflow-x: auto;
   padding: 0.625rem 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface-2, var(--surface));
-  font-family: var(--mono, ui-monospace, monospace);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--panel-subtle);
+  font-family: var(--font-mono);
   font-size: 0.8125rem;
   user-select: all;
 }
@@ -1384,3 +1387,94 @@ body { background: var(--bg); font-size: 14px; }
 .numeric { font-variant-numeric: tabular-nums; }
 .muted { color: var(--muted); }
 .ml { margin-left: 0.375rem; }
+
+/* The workspace on screen, at the top of the sidebar. */
+.workspace-switcher {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 52px;
+  margin-bottom: 16px;
+  padding: 8px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--duration) var(--ease);
+}
+.workspace-switcher:hover,
+.workspace-switcher[data-state="open"] { background: var(--panel-raised); }
+.workspace-switcher > svg { flex: 0 0 auto; margin-left: auto; color: var(--muted); }
+.workspace-switcher-name { min-width: 0; }
+.workspace-switcher-name strong,
+.workspace-switcher-name small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workspace-switcher-name strong { font-size: 14px; font-weight: 610; letter-spacing: -.015em; }
+.workspace-switcher-name small { margin-top: 2px; color: var(--muted); font-size: 11px; }
+.workspace-menu { width: 226px; max-height: min(420px, 70vh); overflow-y: auto; }
+.workspace-menu-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-menu-check { margin-left: auto; }
+.topbar-title > span { white-space: nowrap; }
+.topbar-workspace {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-weight: 450;
+}
+
+/* Room for the text itself beside the fixed columns. */
+.data-table.memories-table { min-width: 1260px; }
+/* A short table that fits its card, and whose rows are not links. */
+/* Positioned, so text hidden for screen readers scrolls with the table instead of widening the page. */
+.table-card { position: relative; overflow-x: auto; }
+.section-card { margin-top: 20px; }
+.data-table.compact-table { min-width: 520px; table-layout: auto; }
+.data-table.compact-table tbody tr { cursor: default; }
+.section-card .list-row { grid-template-columns: minmax(0, 1fr) auto; }
+
+.stack label { display: grid; gap: 0.375rem; }
+.stack label small { color: var(--muted); font-size: 11px; font-weight: 450; }
+.stack [aria-invalid="true"] { border-color: var(--danger); }
+.key-card label { font-size: 12px; font-weight: 560; }
+.key-card [role="tabpanel"] { margin-top: 16px; }
+.key-card h1 + p { margin-top: 8px; }
+.stack .form-error { margin: 0; }
+@media (max-width: 760px) {
+  /* When they joined is the one thing a phone can do without. */
+  .data-table.compact-table { min-width: 0; }
+  .members-table th:nth-child(3), .members-table td:nth-child(3) { display: none; }
+  .devices-table th:nth-child(2), .devices-table td:nth-child(2),
+  .devices-table th:nth-child(3), .devices-table td:nth-child(3) { display: none; }
+}
+
+.device-code { margin: 0; font-size: 26px !important; letter-spacing: .08em; text-align: center; color: var(--ink) !important; }
+.device-facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: 12px; }
+.device-facts dt { color: var(--muted); }
+.device-facts dd { margin: 0; overflow-wrap: anywhere; }
+.page-header-sub { margin-top: 34px; }
+.page-header-sub h2 { margin: 0; font-size: 17px; letter-spacing: -.02em; }
+
+.find-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shadcn-command-item .find-text + span { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shadcn-command-item svg { flex: none; }
+.find-reach { width: 100%; min-height: 42px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 18px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
+.find-reach strong { color: var(--ink); font-weight: 600; }
+.find-reach span:last-child { text-decoration: underline; text-underline-offset: 3px; }
+.find-reach:focus-visible { outline: 2px solid var(--ink); outline-offset: -3px; }
+.filter-trigger { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; max-width: 260px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); font: inherit; font-size: 12px; cursor: pointer; }
+.filter-trigger > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filter-trigger svg { flex: none; }
+.filter-popover { width: 260px; padding: 0; overflow: hidden; }
+.filter-popover .shadcn-command-input-wrap { height: 44px; }
+.filter-popover .shadcn-command-item { min-height: 36px; }
+.filter-popover .shadcn-command-item svg { margin-left: auto; }
+.page-header .button { flex: none; white-space: nowrap; }

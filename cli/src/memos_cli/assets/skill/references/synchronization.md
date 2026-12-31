@@ -24,6 +24,7 @@ Respect repository settings in `.memkit.toml` (at the repository root):
 
 ```toml
 [memkit]
+workspace = "acme"  # organization this repository belongs to; omit for personal
 entity = "mem-os"   # default shared scope for this repository
 capture = false     # do not upload conversations from here
 recall = true       # adapters may search on each prompt

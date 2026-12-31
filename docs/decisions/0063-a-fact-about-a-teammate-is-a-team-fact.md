@@ -8,6 +8,8 @@
     Code:          src/memkit/extract.py (_resolve_routing), src/memkit/prompts.py (V9)
     Contract:      ../04-judge.md#routing
 
+> Narrowed by [0089](0089-workspaces-are-root-entities.md): "the team" is the organization the conversation was held in, and a personal conversation shares nothing.
+
 ## Decision
 
 When extraction resolves a subject that is a listed teammate, the fact is written to the **team** scope with that person as `subject_id` and the speaker as `author_id`. Not to the speaker's private scope, and not to the subject's private scope. It is visible to everyone on the team, and the person it is about can archive it, because their membership makes the team scope writable for them.

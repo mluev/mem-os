@@ -573,35 +573,86 @@ def _link_evidence(
         )
 
 
+@dataclass(frozen=True)
+class SessionReach:
+    """What one conversation may read from and write to.
+
+    Its own workspace, plus the speaker's private scope: they can always say
+    something meant only for themselves. Never another organization, and never
+    out of a personal conversation, whatever else the speaker belongs to.
+    """
+
+    workspace_id: str
+    own_scope_id: str
+    # Where a fact about a colleague goes when nobody said where.
+    shared_scope_id: str | None
+    readable: frozenset[str]
+    writable: frozenset[str]
+
+
+def session_reach(
+    conn: psycopg.Connection, *, user_id: str, session_scope_id: str
+) -> SessionReach | None:
+    own = entities.own_entity(conn, user_id)
+    root = entities.workspace_of(conn, session_scope_id)
+    if own is None or root is None:
+        return None
+    workspace_id, own_scope_id = str(root["id"]), str(own["id"])
+    inside = [
+        row
+        for row in entities.visible_to(conn, user_id)
+        if str(row["workspace_id"]) == workspace_id
+    ]
+    session_scope = next((row for row in inside if str(row["id"]) == session_scope_id), None)
+    # Words said in a restricted project stay with its members by default.
+    restricted = session_scope is not None and session_scope["visibility"] == "members"
+    shared = root["kind"] == "team" and (session_scope_id == workspace_id or not restricted)
+    return SessionReach(
+        workspace_id=workspace_id,
+        own_scope_id=own_scope_id,
+        shared_scope_id=workspace_id if shared else None,
+        # The private scope is writable but not read from: what the model is
+        # shown here can end up in a fact the whole organization sees.
+        readable=frozenset(str(row["id"]) for row in inside),
+        writable=frozenset(str(row["id"]) for row in inside if row["writable"]) | {own_scope_id},
+    )
+
+
 def _resolve_routing(
     conn: psycopg.Connection,
     op: judge.Op,
     *,
     entity_map: dict[str, str],
+    user_id: str,
     session_scope_id: str,
-    own_scope_id: str,
-    team_scope_id: str | None,
-    writable_scope_ids: Sequence[str],
+    reach: SessionReach,
 ) -> tuple[str, str | None, str | None]:
     """Where this operation writes, what it is about, and any unresolved name.
 
     The rules, in the order they apply:
 
-    * A fact about a listed teammate goes to the team scope with that person as
-      subject. It is deliberately not private: the team's picture of a person
-      is shared, and the person themselves can see and delete it.
-    * A named scope must be one the speaker may write to. Otherwise the
+    * In an organization, a fact about a colleague goes to the organization's
+      own scope with that person as subject. It is deliberately not private:
+      the shared picture of a person is shared, and the person themselves can
+      see and delete it. In a personal conversation it stays personal.
+    * A named scope must be one this conversation may write to. Otherwise the
       operation is refused rather than quietly redirected, because a fact
       written to the wrong scope is either a leak or a loss.
-    * An unlisted person's name resolves to nothing, so the fact stays private
-      and the name is returned for a needs-attention item. Guessing which
-      teammate was meant would put a claim on the wrong person's profile.
+    * A name that means nobody, or could mean two people, resolves to nothing,
+      so the fact stays private and the name is returned for a needs-attention
+      item. Guessing would put a claim on the wrong person's profile.
     """
     subject_id = entity_map.get(str(op.subject)) if op.subject is not None else None
     unresolved: str | None = None
     if subject_id is None and op.subject_name:
-        resolved = entities.resolve_alias(conn, op.subject_name)
-        if resolved is not None:
+        resolved = entities.resolve_alias(
+            conn, op.subject_name, user_id=user_id, workspace_id=reach.workspace_id
+        )
+        if resolved is not None and (
+            resolved["kind"] == "user"
+            or str(resolved["id"]) in reach.readable
+            or str(resolved["id"]) in {str(r["id"]) for r in entities.visible_to(conn, user_id)}
+        ):
             subject_id = str(resolved["id"])
         else:
             unresolved = op.subject_name.strip()
@@ -610,16 +661,20 @@ def _resolve_routing(
         scope_id = entity_map.get(str(op.scope))
         if scope_id is None:
             raise LookupError("unknown_entity")
-    elif subject_id is not None and subject_id != own_scope_id and team_scope_id:
-        # A fact about somebody else belongs where the team can see it.
-        scope_id = team_scope_id
+    elif (
+        subject_id is not None
+        and subject_id != reach.own_scope_id
+        and reach.shared_scope_id is not None
+    ):
+        # A fact about somebody else belongs where the organization can see it.
+        scope_id = reach.shared_scope_id
     else:
         scope_id = session_scope_id
 
     if unresolved is not None:
-        scope_id = own_scope_id
+        scope_id = reach.own_scope_id
         subject_id = None
-    if scope_id not in set(writable_scope_ids):
+    if scope_id not in reach.writable:
         raise PermissionError("scope_not_allowed")
     return scope_id, subject_id, unresolved
 
@@ -630,8 +685,6 @@ def apply_ops(
     ops: list[judge.Op],
     user_id: str,
     session_scope_id: str,
-    own_scope_id: str,
-    team_scope_id: str | None,
     writable_scope_ids: Sequence[str],
     agent_id: str,
     context: dict[str, Any],
@@ -643,7 +696,11 @@ def apply_ops(
 ) -> ExtractionOutcome:
     maintenance.require_write(conn)
     store.require_scope_write(conn, user_id=user_id, scope_id=session_scope_id)
-    writable_scope_ids = sorted(set(writable_scope_ids) & entities.writable_by(conn, user_id))
+    reach = session_reach(conn, user_id=user_id, session_scope_id=session_scope_id)
+    if reach is None:
+        raise ScopeForbidden(session_scope_id)
+    writable_scope_ids = sorted(reach.writable.intersection(writable_scope_ids))
+    reach = replace(reach, writable=frozenset(writable_scope_ids))
     outcome = ExtractionOutcome(judge_run_id=judge_run_id)
     allowed = set(source_message_ids)
     entity_map = entity_map or {}
@@ -669,10 +726,9 @@ def apply_ops(
                 conn,
                 op,
                 entity_map=entity_map,
+                user_id=user_id,
                 session_scope_id=session_scope_id,
-                own_scope_id=own_scope_id,
-                team_scope_id=team_scope_id,
-                writable_scope_ids=writable_scope_ids,
+                reach=reach,
             )
             store.require_scope_write(conn, user_id=user_id, scope_id=scope_id)
         except LookupError:
@@ -760,6 +816,7 @@ def apply_ops(
                     scope_id=scope_id,
                     memory_id=memory_id,
                     name=unresolved,
+                    workspace_id=reach.workspace_id,
                 )
                 outcome.unresolved_mentions += 1
             continue
@@ -807,7 +864,7 @@ def apply_ops(
             replacement = store.add_memory(
                 conn,
                 scope_id=scope_id,
-                subject_id=(str(existing["subject_id"]) if existing["subject_id"] else None),
+                subject_id=_still_fits(conn, existing),
                 author_id=user_id,
                 text=op.text or existing["text"],
                 kind=op.kind or existing["kind"],
@@ -871,6 +928,19 @@ def apply_ops(
     return outcome
 
 
+def _still_fits(conn: psycopg.Connection, existing: Row) -> str | None:
+    """The subject a replacement inherits, or None once they have left.
+
+    The replacement is a new record, so it cannot be about somebody outside the
+    workspace. Losing the attribution is better than losing the correction.
+    """
+    if not existing["subject_id"]:
+        return None
+    subject_id = str(existing["subject_id"])
+    fits = entities.subject_allowed(conn, scope_id=str(existing["scope_id"]), subject_id=subject_id)
+    return subject_id if fits else None
+
+
 def _flag_unresolved_mention(
     conn: psycopg.Connection,
     *,
@@ -878,17 +948,25 @@ def _flag_unresolved_mention(
     scope_id: str,
     memory_id: str,
     name: str,
+    workspace_id: str,
 ) -> None:
     """Queue a name nobody could resolve for a human to place.
 
     The fact is kept -- it was stated -- but it stays private and unattributed
     until somebody says who was meant, because attaching it to the wrong person
-    is worse than leaving it unattached.
+    is worse than leaving it unattached. The workspace the name was said in is
+    kept, because that is where the fact goes once the name is placed.
     """
     conn.execute(
         """INSERT INTO needs_attention (id,user_id,scope_id,kind,ref_memory_id,payload)
            VALUES (%s,%s,%s,'unresolved_mention',%s,%s)""",
-        (str(uuid.uuid4()), user_id, scope_id, memory_id, Jsonb({"name": name})),
+        (
+            str(uuid.uuid4()),
+            user_id,
+            scope_id,
+            memory_id,
+            Jsonb({"name": name, "workspace_id": workspace_id}),
+        ),
     )
 
 
@@ -931,14 +1009,9 @@ def run_extraction(
             store.require_scope_write(conn, user_id=user_id, scope_id=session_scope_id)
     except ScopeForbidden:
         return ExtractionOutcome(error="scope_not_allowed")
-    own = entities.own_entity(conn, user_id)
-    if own is None:
+    reach = session_reach(conn, user_id=user_id, session_scope_id=session_scope_id)
+    if reach is None:
         return ExtractionOutcome(error="user_has_no_scope")
-    own_scope_id = str(own["id"])
-    team = entities.team(conn)
-    team_scope_id = str(team["id"]) if team else None
-    writable = sorted(entities.writable_by(conn, user_id))
-    readable = sorted(str(row["id"]) for row in entities.visible_to(conn, user_id))
 
     window = claim_window(conn, session_id=session_id, job_id=job_id or "inline")
     if not window:
@@ -992,13 +1065,13 @@ def run_extraction(
     candidates = find_candidates(
         conn,
         scope_id=session_scope_id,
-        allowed_scope_ids=readable,
+        allowed_scope_ids=sorted(reach.readable),
         context=context,
         client=client,
         embedder=embedder,
         window_text=window_text,
     )
-    known_entities = entities.for_prompt(conn, user_id=user_id)
+    known_entities = entities.for_prompt(conn, user_id=user_id, workspace_id=reach.workspace_id)
 
     # The window's own recording date is the prompt's temporal anchor. Without
     # it "last month" in a backfilled window resolves against nothing (v7) or
@@ -1021,6 +1094,7 @@ def run_extraction(
         session_date=session_date,
         agent_id=agent_id,
         user_id=user_id,
+        scope_id=session_scope_id,
         job_id=job_id,
         version=prompt_version or None,
         prior=prior,
@@ -1065,10 +1139,9 @@ def run_extraction(
                 conn,
                 op,
                 entity_map=result.entity_map,
+                user_id=user_id,
                 session_scope_id=session_scope_id,
-                own_scope_id=own_scope_id,
-                team_scope_id=team_scope_id,
-                writable_scope_ids=writable,
+                reach=reach,
             )
         except (LookupError, PermissionError):
             continue
@@ -1116,9 +1189,7 @@ def run_extraction(
                 ops=result.ops,
                 user_id=user_id,
                 session_scope_id=session_scope_id,
-                own_scope_id=own_scope_id,
-                team_scope_id=team_scope_id,
-                writable_scope_ids=writable,
+                writable_scope_ids=sorted(reach.writable),
                 agent_id=agent_id,
                 context=context,
                 judge_run_id=result.judge_run_id,

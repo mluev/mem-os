@@ -187,8 +187,8 @@ class IndexIsDerivedTest(unittest.TestCase):
         self.assertEqual([item.id for item in found.chosen], [memory_id])
 
         with self.conn.transaction():
-            entities.remove_member(
-                self.conn, entity_id=self.team.project_id, user_id=self.team.bob_id
+            entities.leave_organization(
+                self.conn, organization_id=self.team.team_id, user_id=self.team.bob_id
             )
         revoked = principal.load(self.conn, self.team.bob_id)
         self.assertNotIn(self.team.project_id, revoked.scopes())

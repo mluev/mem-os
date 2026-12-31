@@ -14,11 +14,15 @@ def _get_kwargs(
     *,
     limit: int | Unset = 20,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> dict[str, Any]:
     headers: dict[str, Any] = {}
     if not isinstance(x_requested_with, Unset):
         headers["x-requested-with"] = x_requested_with
+
+    if not isinstance(x_memkit_workspace, Unset):
+        headers["x-memkit-workspace"] = x_memkit_workspace
 
     cookies = {}
     if memkit_session is not UNSET:
@@ -76,6 +80,7 @@ def sync_detailed(
     client: AuthenticatedClient,
     limit: int | Unset = 20,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> Response[HTTPValidationError | RetrievalRunsOut]:
     """Recent Retrieval Runs
@@ -83,6 +88,7 @@ def sync_detailed(
     Args:
         limit (int | Unset):  Default: 20.
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
 
     Raises:
@@ -96,6 +102,7 @@ def sync_detailed(
     kwargs = _get_kwargs(
         limit=limit,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     )
 
@@ -111,6 +118,7 @@ def sync(
     client: AuthenticatedClient,
     limit: int | Unset = 20,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> HTTPValidationError | RetrievalRunsOut | None:
     """Recent Retrieval Runs
@@ -118,6 +126,7 @@ def sync(
     Args:
         limit (int | Unset):  Default: 20.
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
 
     Raises:
@@ -132,6 +141,7 @@ def sync(
         client=client,
         limit=limit,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     ).parsed
 
@@ -141,6 +151,7 @@ async def asyncio_detailed(
     client: AuthenticatedClient,
     limit: int | Unset = 20,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> Response[HTTPValidationError | RetrievalRunsOut]:
     """Recent Retrieval Runs
@@ -148,6 +159,7 @@ async def asyncio_detailed(
     Args:
         limit (int | Unset):  Default: 20.
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
 
     Raises:
@@ -161,6 +173,7 @@ async def asyncio_detailed(
     kwargs = _get_kwargs(
         limit=limit,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     )
 
@@ -174,6 +187,7 @@ async def asyncio(
     client: AuthenticatedClient,
     limit: int | Unset = 20,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> HTTPValidationError | RetrievalRunsOut | None:
     """Recent Retrieval Runs
@@ -181,6 +195,7 @@ async def asyncio(
     Args:
         limit (int | Unset):  Default: 20.
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
 
     Raises:
@@ -196,6 +211,7 @@ async def asyncio(
             client=client,
             limit=limit,
             x_requested_with=x_requested_with,
+            x_memkit_workspace=x_memkit_workspace,
             memkit_session=memkit_session,
         )
     ).parsed

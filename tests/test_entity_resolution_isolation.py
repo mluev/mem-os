@@ -13,6 +13,8 @@ class EntityResolutionIsolationTest(ApiTestCase):
         return entities.create(
             self.db,
             kind="project",
+            workspace_id=self.team.team_id,
+            visibility="members",
             name="Private acquisition",
             slug="private-acquisition",
             description="Confidential acquisition detail",
@@ -61,7 +63,7 @@ class EntityResolutionIsolationTest(ApiTestCase):
             self.scalar("SELECT status FROM needs_attention WHERE id=%s", attention_id), "open"
         )
 
-    def test_visible_readonly_entity_can_be_linked_without_teaching_a_global_alias(self):
+    def test_visible_readonly_entity_can_be_linked_without_teaching_an_alias(self):
         target = self.private_project()
         entities.set_member(
             self.db, entity_id=str(target["id"]), user_id=self.team.bob_id, role="viewer"

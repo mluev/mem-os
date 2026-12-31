@@ -53,6 +53,12 @@ class PipelineCase(unittest.TestCase):
         self.conn = make_db(seed=False)
         self.team = seed_team(self.conn)
         make_session(self.conn, self.team)
+        self.workspace_id = self.team.scope_of("alice")
+
+    def in_organization(self) -> None:
+        """Move the session, still empty, into the organization's own scope."""
+        self.workspace_id = self.team.team_id
+        self.conn.execute("UPDATE sessions SET scope_id=%s WHERE id='s-1'", (self.workspace_id,))
 
     def tearDown(self) -> None:
         self.conn.close()
@@ -74,7 +80,9 @@ class PipelineCase(unittest.TestCase):
 
     def ref(self, name: str) -> int:
         """The number the prompt shows for an entity, as the extractor builds it."""
-        block = entities.for_prompt(self.conn, user_id=self.team.alice_id)
+        block = entities.for_prompt(
+            self.conn, user_id=self.team.alice_id, workspace_id=self.workspace_id
+        )
         return next(index + 1 for index, item in enumerate(block) if item["name"] == name)
 
     def unprocessed(self) -> int:
@@ -143,6 +151,7 @@ class ExtractionRunTest(PipelineCase):
         Unit tests fix each half; only this one proves the numbering the prompt
         showed is the numbering `apply_ops` resolves against.
         """
+        self.in_organization()
         ids = add_messages(self.conn, n=10, content="Bob Petrov reviews only on Fridays")
         outcome = self.run_extraction(
             lambda **_: _result(

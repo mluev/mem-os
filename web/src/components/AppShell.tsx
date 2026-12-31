@@ -1,156 +1,82 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import {
-  BookOpen,
-  Boxes,
-  Brain,
   Command,
   Database,
-  Gauge,
-  Inbox,
   LogOut,
   Menu,
-  MessagesSquare,
   Moon,
-  Search,
-  ThumbsUp,
   Sun,
-  TerminalSquare,
-  UsersRound,
   X,
 } from "lucide-react";
-import { Link, Outlet, useRouter, useRouterState } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, forgetApiKey } from "../api/client";
-import type { Health, Me, ReviewStats } from "../api/types";
+import { Link, Outlet, useParams, useRouterState } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "../api/client";
+import type { Health, ReviewStats } from "../api/types";
+import { rememberTheme, savedTheme } from "../lib/theme";
+import { findWorkspace, sectionOf, workspaceLabel, workspacePath } from "../lib/workspaces";
+import { isWithin, screensFor } from "./navigation";
+import { CommandPalette } from "./CommandPalette";
+import { WorkspaceScope } from "./Session";
+import { signOut, useSession, useWorkspace } from "./session-context";
+import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 import {
   Button,
-  Command as CommandMenu,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  Dialog,
-  DialogContent,
-  Input,
+  EmptyState,
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "./ui";
 
-const NAV = [
-  { to: "/", label: "Overview", icon: Gauge },
-  { to: "/review", label: "Needs attention", icon: Inbox },
-  { to: "/memories", label: "Memories", icon: Brain },
-  { to: "/search", label: "Search", icon: Search },
-  { to: "/entities", label: "Entities", icon: Boxes },
-  { to: "/team", label: "Team", icon: UsersRound },
-  { to: "/sessions", label: "Sessions", icon: MessagesSquare },
-  { to: "/feedback", label: "Feedback", icon: ThumbsUp },
-  { to: "/judge-runs", label: "Judge runs", icon: BookOpen },
-  { to: "/ops", label: "Operations", icon: TerminalSquare },
-] as const;
-
-
-export function AuthGate({ children }: { children: React.ReactNode }) {
-  const client = useQueryClient();
-  const me = useQuery({
-    queryKey: ["me"],
-    queryFn: () => api<Me>("/v1/auth/me"),
-    retry: false,
-    staleTime: 60_000,
-  });
-  const [signedOut, setSignedOut] = useState(false);
-  useEffect(() => {
-    const locked = () => {
-      setSignedOut(true);
-      // Cached memories and in-flight reads belong to the old identity.
-      // Cancelling first also prevents late responses from repopulating them.
-      void client.cancelQueries();
-      client.clear();
-    };
-    window.addEventListener("memkit:unauthorized", locked);
-    return () => window.removeEventListener("memkit:unauthorized", locked);
-  }, [client]);
-  if (me.isLoading) return <main className="key-gate" aria-busy="true" />;
-  if (me.data && !signedOut) return children;
-  return <SignIn onSignedIn={() => { setSignedOut(false); void me.refetch(); }} />;
-}
-
-function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
-  const [handle, setHandle] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      await api("/v1/auth/login", {
-        method: "POST",
-        body: JSON.stringify({ handle: handle.trim(), password }),
-      });
-      setPassword("");
-      onSignedIn();
-    } catch (reason) {
-      // The service answers identically for a wrong password and an unknown
-      // handle, so this message must not be more specific than that.
-      setError(reason instanceof Error ? reason.message : "Could not sign in");
-    } finally {
-      setBusy(false);
-    }
+/** The shell for the workspace in the URL, if it is one of theirs. */
+export function WorkspaceLayout() {
+  const { workspace: path } = useParams({ from: "/signed-in/w/$workspace" });
+  const me = useSession();
+  const workspace = findWorkspace(me.workspaces, path);
+  if (!workspace) {
+    // The same words whether it does not exist or is not theirs.
+    return (
+      <main className="key-gate">
+        <EmptyState
+          title="This workspace is not available"
+          body={`You are signed in as ${me.handle}. Ask an owner for an invitation, or open one of yours.`}
+          action={
+            <div className="row-actions">
+              {me.workspaces.map((one) => (
+                <Link
+                  key={one.id}
+                  className="button button-secondary"
+                  to="/w/$workspace"
+                  params={{ workspace: workspacePath(one) }}
+                >
+                  {workspaceLabel(one)}
+                </Link>
+              ))}
+            </div>
+          }
+        />
+      </main>
+    );
   }
   return (
-    <main className="key-gate">
-      <form className="key-card" onSubmit={submit}>
-        <div className="brand-mark"><Database size={20} /></div>
-        <div>
-          <span className="eyebrow">MEM OS</span>
-          <h1>Sign in</h1>
-          <p>Your memory, and the memory your team shares.</p>
-        </div>
-        <label>
-          Handle
-          <Input
-            autoFocus
-            autoComplete="username"
-            value={handle}
-            onChange={(event) => setHandle(event.target.value)}
-            placeholder="you"
-          />
-        </label>
-        <label>
-          Password
-          <Input
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
-        </label>
-        {error ? <p className="form-error">{error}</p> : null}
-        <Button type="submit" disabled={busy || !handle.trim() || !password}>
-          {busy ? "Signing in…" : "Open dashboard"}
-        </Button>
-      </form>
-    </main>
+    <WorkspaceScope key={workspace.id} workspace={workspace}>
+      <AppShell />
+    </WorkspaceScope>
   );
 }
 
-export function AppShell() {
-  const path = useRouterState({ select: (state) => state.location.pathname });
+function AppShell() {
+  const section = useRouterState({ select: (state) => sectionOf(state.location.pathname) });
+  const me = useSession();
+  const workspace = useWorkspace();
+  const screens = screensFor(me, workspace);
   const [sidebar, setSidebar] = useState(false);
   const [palette, setPalette] = useState(false);
-  const [theme, setTheme] = useState(
-    () => localStorage.getItem("memkit.theme") === "light" ? "light" : "dark",
-  );
-  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/v1/auth/me"), staleTime: 60_000 });
+  const [theme, setTheme] = useState(savedTheme);
   const health = useQuery({
     queryKey: ["health"],
     queryFn: () => api<Health>("/v1/admin/health"),
-    enabled: me.data?.role === "admin",
+    enabled: me.role === "admin",
     refetchInterval: 15_000,
     retry: false,
   });
@@ -165,7 +91,7 @@ export function AppShell() {
   const waiting = pending.data?.totals.pending ?? 0;
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    localStorage.setItem("memkit.theme", theme);
+    rememberTheme(theme);
   }, [theme]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -179,36 +105,32 @@ export function AppShell() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const title = useMemo(
-    () => NAV.find((item) => item.to === path)?.label ?? "memkit",
-    [path],
-  );
+  const title = screens.find((screen) => isWithin(section, screen))?.label ?? "Mem OS";
   const nextTheme = theme === "dark" ? "light" : "dark";
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">Skip to content</a>
       <aside className={sidebar ? "sidebar sidebar-open" : "sidebar"}>
-        <div className="brand">
-          <span className="brand-mark"><Database size={17} /></span>
-          <div><strong>memkit</strong><small>Memory OS</small></div>
-        </div>
-        <span className="nav-label">Workspace</span>
-        <nav>
-          {NAV.map(({ to, label, icon: Icon }) => (
+        <WorkspaceSwitcher />
+        <nav aria-label="Screens">
+          {screens.map((screen) => (
             <Link
-              key={to}
-              to={to}
-              className={path === to || (to !== "/" && path.startsWith(to)) ? "nav-link active" : "nav-link"}
+              key={screen.section}
+              to={screen.to}
+              params={{ workspace: workspacePath(workspace) }}
+              // Every address begins with the overview's, so only an exact match is it.
+              activeOptions={{ exact: screen.section === "/", includeSearch: false }}
+              className={isWithin(section, screen) ? "nav-link active" : "nav-link"}
               onClick={() => setSidebar(false)}
             >
-              <Icon size={17} strokeWidth={1.8} />
-              {label}
-              {to === "/review" && waiting > 0 ? <span className="nav-badge">{waiting}</span> : null}
+              <screen.icon size={17} strokeWidth={1.8} />
+              {screen.label}
+              {screen.section === "/review" && waiting > 0 ? <span className="nav-badge">{waiting}</span> : null}
             </Link>
           ))}
         </nav>
         <div className="sidebar-foot">
-          {me.data?.role === "admin" ? <div className="service-status">
+          {me.role === "admin" ? <div className="service-status">
             <span className={health.data ? "health-dot ok" : "health-dot bad"} />
             <div>
               <strong>{health.data?.qdrant.available ? "Service healthy" : "Needs attention"}</strong>
@@ -216,28 +138,15 @@ export function AppShell() {
             </div>
           </div>
           : null}
-          {me.data ? (
-            <div className="identity">
-              <div>
-                <strong>{me.data.display_name}</strong>
-                <small>{me.data.handle} · {me.data.role}</small>
-              </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label="Sign out"
-                onClick={async () => {
-                  try {
-                    await api("/v1/auth/logout", { method: "POST" });
-                  } finally {
-                    forgetApiKey();
-                  }
-                }}
-              >
-                <LogOut size={13} /> Sign out
-              </Button>
+          <div className="identity">
+            <div>
+              <strong>{me.display_name}</strong>
+              <small>{me.role === "admin" ? `${me.handle} · admin` : me.handle}</small>
             </div>
-          ) : null}
+            <Button variant="ghost" size="sm" aria-label="Sign out" onClick={() => void signOut()}>
+              <LogOut size={13} /> Sign out
+            </Button>
+          </div>
         </div>
       </aside>
       {sidebar ? <button type="button" className="sidebar-scrim" aria-label="Close navigation backdrop" onClick={() => setSidebar(false)} /> : null}
@@ -256,10 +165,11 @@ export function AppShell() {
           <div className="topbar-title">
             <span className="topbar-mark"><Database size={17} /></span>
             <span>{title}</span>
+            <span className="topbar-workspace">{workspaceLabel(workspace)}</span>
           </div>
           <div className="topbar-actions">
             <Button variant="secondary" className="command-button" onClick={() => setPalette(true)}>
-              <Command size={19} /> Jump or search <kbd>⌘K</kbd>
+              <Command size={19} /> Find anything <kbd>⌘K</kbd>
             </Button>
             <TooltipProvider delayDuration={250}>
               <Tooltip>
@@ -272,35 +182,12 @@ export function AppShell() {
         {(health.data?.outbox.pending ?? 0) > 0 ? (
           <div className="health-banner">
             <span><strong>Index updates are queued.</strong> Nothing is lost — the database has them; only search is behind.</span>
-            <Link to="/ops">Open maintenance →</Link>
+            <Link from="/w/$workspace" to="/w/$workspace/ops">Open maintenance →</Link>
           </div>
         ) : null}
         <main className="page" id="main-content"><Outlet /></main>
       </div>
       {palette ? <CommandPalette close={() => setPalette(false)} /> : null}
     </div>
-  );
-}
-
-function CommandPalette({ close }: { close: () => void }) {
-  const router = useRouter();
-  const [query, setQuery] = useState("");
-  const items = NAV.filter((item) => item.label.toLowerCase().includes(query.toLowerCase()));
-  return (
-    <Dialog open onOpenChange={(open) => { if (!open) close(); }}>
-      <DialogContent className="command-palette" hideClose>
-        <CommandMenu>
-          <CommandInput autoFocus value={query} onValueChange={setQuery} placeholder="Go to a screen…" />
-          <CommandList>
-            <CommandEmpty>No matching screen.</CommandEmpty>
-            <CommandGroup heading="Navigate">
-          {items.map(({ to, label, icon: Icon }) => (
-                <CommandItem key={to} value={label} onSelect={() => { void router.navigate({ to }); close(); }}><Icon size={17} />{label}<span>↵</span></CommandItem>
-          ))}
-            </CommandGroup>
-          </CommandList>
-        </CommandMenu>
-      </DialogContent>
-    </Dialog>
   );
 }

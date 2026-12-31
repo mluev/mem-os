@@ -17,11 +17,15 @@ def _get_kwargs(
     *,
     body: RetrievalRunFeedbackIn,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> dict[str, Any]:
     headers: dict[str, Any] = {}
     if not isinstance(x_requested_with, Unset):
         headers["x-requested-with"] = x_requested_with
+
+    if not isinstance(x_memkit_workspace, Unset):
+        headers["x-memkit-workspace"] = x_memkit_workspace
 
     cookies = {}
     if memkit_session is not UNSET:
@@ -79,6 +83,7 @@ def sync_detailed(
     client: AuthenticatedClient,
     body: RetrievalRunFeedbackIn,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> Response[FeedbackOut | HTTPValidationError]:
     """Retrieval Run Feedback
@@ -86,6 +91,7 @@ def sync_detailed(
     Args:
         retrieval_id (str):
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
         body (RetrievalRunFeedbackIn):
 
@@ -101,6 +107,7 @@ def sync_detailed(
         retrieval_id=retrieval_id,
         body=body,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     )
 
@@ -117,6 +124,7 @@ def sync(
     client: AuthenticatedClient,
     body: RetrievalRunFeedbackIn,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> FeedbackOut | HTTPValidationError | None:
     """Retrieval Run Feedback
@@ -124,6 +132,7 @@ def sync(
     Args:
         retrieval_id (str):
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
         body (RetrievalRunFeedbackIn):
 
@@ -140,6 +149,7 @@ def sync(
         client=client,
         body=body,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     ).parsed
 
@@ -150,6 +160,7 @@ async def asyncio_detailed(
     client: AuthenticatedClient,
     body: RetrievalRunFeedbackIn,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> Response[FeedbackOut | HTTPValidationError]:
     """Retrieval Run Feedback
@@ -157,6 +168,7 @@ async def asyncio_detailed(
     Args:
         retrieval_id (str):
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
         body (RetrievalRunFeedbackIn):
 
@@ -172,6 +184,7 @@ async def asyncio_detailed(
         retrieval_id=retrieval_id,
         body=body,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     )
 
@@ -186,6 +199,7 @@ async def asyncio(
     client: AuthenticatedClient,
     body: RetrievalRunFeedbackIn,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> FeedbackOut | HTTPValidationError | None:
     """Retrieval Run Feedback
@@ -193,6 +207,7 @@ async def asyncio(
     Args:
         retrieval_id (str):
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
         body (RetrievalRunFeedbackIn):
 
@@ -210,6 +225,7 @@ async def asyncio(
             client=client,
             body=body,
             x_requested_with=x_requested_with,
+            x_memkit_workspace=x_memkit_workspace,
             memkit_session=memkit_session,
         )
     ).parsed

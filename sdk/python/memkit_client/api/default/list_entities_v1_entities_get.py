@@ -14,11 +14,15 @@ def _get_kwargs(
     *,
     kind: None | str | Unset = UNSET,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> dict[str, Any]:
     headers: dict[str, Any] = {}
     if not isinstance(x_requested_with, Unset):
         headers["x-requested-with"] = x_requested_with
+
+    if not isinstance(x_memkit_workspace, Unset):
+        headers["x-memkit-workspace"] = x_memkit_workspace
 
     cookies = {}
     if memkit_session is not UNSET:
@@ -81,6 +85,7 @@ def sync_detailed(
     client: AuthenticatedClient,
     kind: None | str | Unset = UNSET,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> Response[EntitiesOut | HTTPValidationError]:
     """List Entities
@@ -88,6 +93,7 @@ def sync_detailed(
     Args:
         kind (None | str | Unset):
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
 
     Raises:
@@ -101,6 +107,7 @@ def sync_detailed(
     kwargs = _get_kwargs(
         kind=kind,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     )
 
@@ -116,6 +123,7 @@ def sync(
     client: AuthenticatedClient,
     kind: None | str | Unset = UNSET,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> EntitiesOut | HTTPValidationError | None:
     """List Entities
@@ -123,6 +131,7 @@ def sync(
     Args:
         kind (None | str | Unset):
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
 
     Raises:
@@ -137,6 +146,7 @@ def sync(
         client=client,
         kind=kind,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     ).parsed
 
@@ -146,6 +156,7 @@ async def asyncio_detailed(
     client: AuthenticatedClient,
     kind: None | str | Unset = UNSET,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> Response[EntitiesOut | HTTPValidationError]:
     """List Entities
@@ -153,6 +164,7 @@ async def asyncio_detailed(
     Args:
         kind (None | str | Unset):
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
 
     Raises:
@@ -166,6 +178,7 @@ async def asyncio_detailed(
     kwargs = _get_kwargs(
         kind=kind,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     )
 
@@ -179,6 +192,7 @@ async def asyncio(
     client: AuthenticatedClient,
     kind: None | str | Unset = UNSET,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> EntitiesOut | HTTPValidationError | None:
     """List Entities
@@ -186,6 +200,7 @@ async def asyncio(
     Args:
         kind (None | str | Unset):
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
 
     Raises:
@@ -201,6 +216,7 @@ async def asyncio(
             client=client,
             kind=kind,
             x_requested_with=x_requested_with,
+            x_memkit_workspace=x_memkit_workspace,
             memkit_session=memkit_session,
         )
     ).parsed

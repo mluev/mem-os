@@ -154,6 +154,11 @@ class Client:
         self.api_key = api_key
         self.timeout = timeout
         self.breaker = breaker or Breaker()
+        self.workspace: str | None = None
+
+    def select_workspace(self, workspace: str | None) -> None:
+        """Narrow every following request to one workspace, or to none."""
+        self.workspace = workspace
 
     def get(
         self,
@@ -188,6 +193,8 @@ class Client:
             self.base_url + path, data=data, method=method
         )
         request.add_header("X-API-Key", self.api_key)
+        if self.workspace:
+            request.add_header("X-Memkit-Workspace", self.workspace)
         if data is not None:
             request.add_header("Content-Type", "application/json")
         try:

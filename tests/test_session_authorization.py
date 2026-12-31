@@ -39,7 +39,9 @@ class SessionCaptureAuthorizationTest(ApiTestCase):
 
     def test_revoked_member_cannot_capture_through_existing_session(self):
         self.start_project_session()
-        entities.remove_member(self.db, entity_id=self.team.project_id, user_id=self.team.bob_id)
+        entities.leave_organization(
+            self.db, organization_id=self.team.team_id, user_id=self.team.bob_id
+        )
         for extra in ({}, {"scope": "private"}):
             response = self.event(**extra)
             self.assertEqual(response.status_code, 403, response.text)
@@ -47,7 +49,9 @@ class SessionCaptureAuthorizationTest(ApiTestCase):
 
     def test_revoked_member_cannot_close_existing_session(self):
         self.start_project_session()
-        entities.remove_member(self.db, entity_id=self.team.project_id, user_id=self.team.bob_id)
+        entities.leave_organization(
+            self.db, organization_id=self.team.team_id, user_id=self.team.bob_id
+        )
         response = self.client.post("/v1/sessions/project-session/close", headers=self.as_bob)
         self.assertEqual(response.status_code, 403, response.text)
         self.assertIsNone(self.scalar("SELECT ended_at FROM sessions WHERE id='project-session'"))
@@ -60,8 +64,8 @@ class SessionExtractionAuthorizationTest(PipelineCase):
 
     def test_revoked_scope_is_refused_before_provider_egress(self):
         self.project_window()
-        entities.remove_member(
-            self.conn, entity_id=self.team.project_id, user_id=self.team.alice_id
+        entities.leave_organization(
+            self.conn, organization_id=self.team.team_id, user_id=self.team.alice_id
         )
         outcome = self.run_extraction(
             lambda **_: self.fail("provider must not be called"), force=True
@@ -73,8 +77,8 @@ class SessionExtractionAuthorizationTest(PipelineCase):
         ids = self.project_window()
 
         def provider(**_):
-            entities.remove_member(
-                self.conn, entity_id=self.team.project_id, user_id=self.team.alice_id
+            entities.leave_organization(
+                self.conn, organization_id=self.team.team_id, user_id=self.team.alice_id
             )
             return _result([_add("Prefers pnpm", message_id=ids[0], quote="I always use pnpm")])
 

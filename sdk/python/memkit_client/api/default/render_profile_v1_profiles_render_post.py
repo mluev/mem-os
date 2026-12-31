@@ -15,11 +15,15 @@ def _get_kwargs(
     *,
     body: ProfileIn,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> dict[str, Any]:
     headers: dict[str, Any] = {}
     if not isinstance(x_requested_with, Unset):
         headers["x-requested-with"] = x_requested_with
+
+    if not isinstance(x_memkit_workspace, Unset):
+        headers["x-memkit-workspace"] = x_memkit_workspace
 
     cookies = {}
     if memkit_session is not UNSET:
@@ -74,6 +78,7 @@ def sync_detailed(
     client: AuthenticatedClient,
     body: ProfileIn,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> Response[HTTPValidationError | ProfileOut]:
     """Render Profile
@@ -82,6 +87,7 @@ def sync_detailed(
 
     Args:
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
         body (ProfileIn):
 
@@ -96,6 +102,7 @@ def sync_detailed(
     kwargs = _get_kwargs(
         body=body,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     )
 
@@ -111,6 +118,7 @@ def sync(
     client: AuthenticatedClient,
     body: ProfileIn,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> HTTPValidationError | ProfileOut | None:
     """Render Profile
@@ -119,6 +127,7 @@ def sync(
 
     Args:
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
         body (ProfileIn):
 
@@ -134,6 +143,7 @@ def sync(
         client=client,
         body=body,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     ).parsed
 
@@ -143,6 +153,7 @@ async def asyncio_detailed(
     client: AuthenticatedClient,
     body: ProfileIn,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> Response[HTTPValidationError | ProfileOut]:
     """Render Profile
@@ -151,6 +162,7 @@ async def asyncio_detailed(
 
     Args:
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
         body (ProfileIn):
 
@@ -165,6 +177,7 @@ async def asyncio_detailed(
     kwargs = _get_kwargs(
         body=body,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     )
 
@@ -178,6 +191,7 @@ async def asyncio(
     client: AuthenticatedClient,
     body: ProfileIn,
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> HTTPValidationError | ProfileOut | None:
     """Render Profile
@@ -186,6 +200,7 @@ async def asyncio(
 
     Args:
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
         body (ProfileIn):
 
@@ -202,6 +217,7 @@ async def asyncio(
             client=client,
             body=body,
             x_requested_with=x_requested_with,
+            x_memkit_workspace=x_memkit_workspace,
             memkit_session=memkit_session,
         )
     ).parsed

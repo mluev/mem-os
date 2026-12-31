@@ -10,12 +10,14 @@ One extraction job drains its session rather than a single window: it claims and
 
 ## Routing
 
-A team instance has more than one place a fact can go, and the model is the only participant that has just read the sentence, so it decides — but only by number, and only among entities it was shown. The prompt renders the block as `1. you, the speaker: …`, `2. team: …`, then projects, products, and teammates, each with the aliases people actually say. Operations return `scope` and `subject` as integers into that list. This is the same remap that stopped fabricated candidate ids (decisions/0054): a uuid shown to a model comes back subtly mutated, a name comes back guessed, while an integer outside the block is provably fabricated and is dropped as `unknown_entity`. The map is recorded with the run, so a stored fact can be explained later.
+The block covers the conversation's workspace and nothing else (decisions/0089). A personal conversation lists only the speaker and their own projects, so nothing said there can be filed into an organization. One held in an organization lists that organization, its projects and its members, and the only place outside it that a fact can go is the speaker's private scope.
+
+A conversation held in an organization has more than one place a fact can go, and the model is the only participant that has just read the sentence, so it decides — but only by number, and only among entities it was shown. The prompt renders the block as `1. you, the speaker: …`, `2. team: …`, then projects, products, and teammates, each with the aliases people actually say. Operations return `scope` and `subject` as integers into that list. This is the same remap that stopped fabricated candidate ids (decisions/0054): a uuid shown to a model comes back subtly mutated, a name comes back guessed, while an integer outside the block is provably fabricated and is dropped as `unknown_entity`. The map is recorded with the run, so a stored fact can be explained later.
 
 The rules, in the order they apply:
 
 - A fact about the speaker needs no scope and no subject; when torn between the speaker and the team, the prompt says choose the speaker.
-- A fact about a listed teammate sets `subject` and omits `scope`, and lands in the **team** scope with that person as subject. Deliberately not private: the team's picture of a person is shared, and the person can see and delete it (decisions/0063).
+- A fact about a listed teammate sets `subject` and omits `scope`, and lands in the organization's own scope with that person as subject. In a personal conversation it stays personal, still naming them, and in a restricted project it stays with the project. Deliberately not private at work: the organization's picture of a person is shared, and the person can see and delete it (decisions/0063).
 - A fact about a listed project, product, or company sets `scope` to its number; a rule stated for everyone sets `scope` to the team's number with no subject.
 - A person who is *not* in the list resolves to nothing. The name is copied verbatim into `subject_name`, the fact stays in the speaker's private scope and unattributed, and a `needs_attention` item asks a human who was meant. Guessing which teammate was meant would put a claim on the wrong person's profile, which is worse than leaving it unattached.
 

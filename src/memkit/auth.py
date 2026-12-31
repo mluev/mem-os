@@ -32,7 +32,7 @@ import psycopg
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
 
-from .db import utcnow
+from .db import Row, utcnow
 
 # The header a cookie-authenticated mutation must carry. A cross-origin form
 # post or image load cannot set it, and CORS is closed, so its presence is
@@ -81,23 +81,26 @@ class MintedKey:
         return f"{KEY_PREFIX}_{self.prefix}_{self.secret}"
 
 
-def _token_hash(secret: str) -> str:
+def token_hash(secret: str) -> str:
     return sha256(secret.encode()).hexdigest()
 
 
-def mint_api_key(conn: psycopg.Connection, *, user_id: str, name: str) -> MintedKey:
+def mint_api_key(
+    conn: psycopg.Connection, *, user_id: str, name: str, idle_days: int | None = None
+) -> MintedKey:
     """Create a key and return the one copy of its secret that will ever exist.
 
     The prefix is stored in the clear so a key can be identified in a list, and
-    revoked, without keeping anything that would let it be used.
+    revoked, without keeping anything that would let it be used. With
+    `idle_days` it stops working once it has gone unused for that long.
     """
     prefix = secrets.token_hex(_PREFIX_BYTES)
     secret = secrets.token_urlsafe(_SECRET_BYTES)
     key_id = str(uuid.uuid4())
     conn.execute(
-        """INSERT INTO api_keys (id,user_id,name,key_prefix,key_hash)
-           VALUES (%s,%s,%s,%s,%s)""",
-        (key_id, user_id, name.strip(), prefix, _token_hash(secret)),
+        """INSERT INTO api_keys (id,user_id,name,key_prefix,key_hash,idle_days)
+           VALUES (%s,%s,%s,%s,%s,%s)""",
+        (key_id, user_id, name.strip(), prefix, token_hash(secret), idle_days),
     )
     return MintedKey(id=key_id, prefix=prefix, secret=secret)
 
@@ -118,12 +121,14 @@ def resolve_api_key(conn: psycopg.Connection, token: str) -> str | None:
     row = conn.execute(
         """SELECT k.id, k.user_id, k.key_hash
              FROM api_keys k JOIN users u ON u.id = k.user_id
-            WHERE k.key_prefix = %s AND k.revoked_at IS NULL AND u.disabled_at IS NULL""",
+            WHERE k.key_prefix = %s AND k.revoked_at IS NULL AND u.disabled_at IS NULL
+              AND (k.idle_days IS NULL OR coalesce(k.last_used_at, k.created_at)
+                       > now() - make_interval(days => k.idle_days))""",
         (prefix,),
     ).fetchone()
     if row is None:
         return None
-    if not secrets.compare_digest(str(row["key_hash"]), _token_hash(secret)):
+    if not secrets.compare_digest(str(row["key_hash"]), token_hash(secret)):
         return None
     conn.execute("UPDATE api_keys SET last_used_at=now() WHERE id=%s", (row["id"],))
     return str(row["user_id"])
@@ -140,7 +145,7 @@ def revoke_api_key(conn: psycopg.Connection, *, key_id: str, user_id: str | None
     return bool(result.rowcount)
 
 
-def _as_ip(value: str | None) -> str | None:
+def as_ip(value: str | None) -> str | None:
     """An address the `inet` column will accept, or nothing.
 
     Behind a proxy this can arrive as a hostname, and a test client sends a
@@ -175,9 +180,9 @@ def start_session(
         (
             str(uuid.uuid4()),
             user_id,
-            _token_hash(token),
+            token_hash(token),
             utcnow() + timedelta(days=ttl_days),
-            _as_ip(ip),
+            as_ip(ip),
             (user_agent or "")[:500] or None,
         ),
     )
@@ -192,7 +197,7 @@ def resolve_session(conn: psycopg.Connection, token: str, *, ttl_days: int) -> s
         """SELECT s.id, s.user_id FROM auth_sessions s JOIN users u ON u.id = s.user_id
             WHERE s.token_hash=%s AND s.revoked_at IS NULL AND s.expires_at > now()
               AND u.disabled_at IS NULL""",
-        (_token_hash(token),),
+        (token_hash(token),),
     ).fetchone()
     if row is None:
         return None
@@ -206,7 +211,7 @@ def resolve_session(conn: psycopg.Connection, token: str, *, ttl_days: int) -> s
 def revoke_session(conn: psycopg.Connection, token: str) -> None:
     conn.execute(
         "UPDATE auth_sessions SET revoked_at=now() WHERE token_hash=%s AND revoked_at IS NULL",
-        (_token_hash(token),),
+        (token_hash(token),),
     )
 
 
@@ -215,12 +220,52 @@ def revoke_all_sessions(conn: psycopg.Connection, *, user_id: str, keep: str | N
     # The cast is required, not cosmetic: an untyped NULL parameter in a
     # comparison leaves Postgres unable to infer the type and the whole
     # statement fails, which made every password change a 500.
-    kept = _token_hash(keep) if keep else None
+    kept = token_hash(keep) if keep else None
     conn.execute(
         """UPDATE auth_sessions SET revoked_at=now()
             WHERE user_id=%s AND revoked_at IS NULL
               AND (%s::text IS NULL OR token_hash <> %s::text)""",
         (user_id, kept, kept),
+    )
+
+
+def browser_sessions(conn: psycopg.Connection, *, user_id: str, current: str | None) -> list[Row]:
+    """Where a person is signed in to the dashboard, the most recent first."""
+    return list(
+        conn.execute(
+            """SELECT id, created_at, coalesce(last_seen_at, created_at) AS last_seen_at,
+                      host(ip) AS address, user_agent,
+                      token_hash = %s AS current
+                 FROM auth_sessions
+                WHERE user_id=%s AND revoked_at IS NULL AND expires_at > now()
+                ORDER BY coalesce(last_seen_at, created_at) DESC""",
+            (token_hash(current or ""), user_id),
+        )
+    )
+
+
+def revoke_browser_session(conn: psycopg.Connection, *, session_id: str, user_id: str) -> bool:
+    result = conn.execute(
+        """UPDATE auth_sessions SET revoked_at=now()
+            WHERE id=%s AND user_id=%s AND revoked_at IS NULL""",
+        (session_id, user_id),
+    )
+    return bool(result.rowcount)
+
+
+def revoke_device_keys(conn: psycopg.Connection, *, user_id: str) -> None:
+    """Sign out every agent that was let in through the browser.
+
+    An approval nobody has collected yet goes first. Otherwise it would become
+    a key a moment after this said there were none.
+    """
+    conn.execute(
+        "DELETE FROM device_logins WHERE approved_by=%s AND claimed_at IS NULL", (user_id,)
+    )
+    conn.execute(
+        """UPDATE api_keys SET revoked_at=now()
+            WHERE user_id=%s AND revoked_at IS NULL AND idle_days IS NOT NULL""",
+        (user_id,),
     )
 
 

@@ -21,7 +21,7 @@ class EntityIn:
         aliases (list[str] | Unset):
         description (str | Unset):  Default: ''.
         slug (None | str | Unset):
-        visibility (EntityInVisibility | Unset):  Default: EntityInVisibility.MEMBERS.
+        visibility (EntityInVisibility | Unset):  Default: EntityInVisibility.TEAM.
     """
 
     kind: EntityInKind
@@ -29,7 +29,7 @@ class EntityIn:
     aliases: list[str] | Unset = UNSET
     description: str | Unset = ""
     slug: None | str | Unset = UNSET
-    visibility: EntityInVisibility | Unset = EntityInVisibility.MEMBERS
+    visibility: EntityInVisibility | Unset = EntityInVisibility.TEAM
 
     def to_dict(self) -> dict[str, Any]:
         kind = self.kind.value

@@ -33,7 +33,6 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import (
     auth,
-    entities,
     job_runner,
     maintenance,
     outbox,
@@ -46,11 +45,12 @@ from .config import Settings, get_settings
 from .db import ConnectionPool, init_db
 from .embed import get_embedder
 from .http import SESSION_COOKIE as SESSION_COOKIE
+from .http import WORKSPACE_HEADER
 from .http import get_conn as get_conn
 from .http import get_principal as get_principal
 from .http import judge_configured as judge_configured
 from .http import require_admin as require_admin
-from .principal import ScopeForbidden, UnknownScope
+from .principal import AmbiguousScope, ScopeForbidden, UnknownScope
 from .routers import mount_domain_routers
 from .schemas import (
     AdminHealthOut as AdminHealthOut,
@@ -247,7 +247,6 @@ async def lifespan(app: FastAPI):
     init_db(settings.database_url)
     app.state.db = ConnectionPool(settings.database_url, max_size=settings.database_pool_max)
     with app.state.db.borrow() as conn, conn.transaction():
-        entities.ensure_team(conn, name=settings.team_name)
         check_default_policy(conn, settings)
     app.state.qdrant = vectors.get_client(settings.qdrant_url)
     app.state.index_ready = False
@@ -321,7 +320,13 @@ if _startup_settings.cors_origins:
         allow_origins=_startup_settings.cors_origins,
         allow_credentials=False,
         allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
-        allow_headers=["X-API-Key", "Content-Type", "X-Request-ID", auth.CSRF_HEADER],
+        allow_headers=[
+            "X-API-Key",
+            "Content-Type",
+            "X-Request-ID",
+            auth.CSRF_HEADER,
+            WORKSPACE_HEADER,
+        ],
     )
 
 
@@ -375,6 +380,11 @@ async def _scope_forbidden(_request: Request, exc: ScopeForbidden) -> JSONRespon
 @app.exception_handler(UnknownScope)
 async def _unknown_scope(_request: Request, exc: UnknownScope) -> JSONResponse:
     return JSONResponse(status_code=404, content={"detail": str(exc)})
+
+
+@app.exception_handler(AmbiguousScope)
+async def _ambiguous_scope(_request: Request, exc: AmbiguousScope) -> JSONResponse:
+    return JSONResponse(status_code=409, content={"detail": str(exc)})
 
 
 def _dispatch_job(job_id: str, kind: str) -> None:

@@ -23,10 +23,25 @@ ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1
 Identifier = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=256)]
 Kind = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
 Slug = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=128)]
+# A slug for something new. No slash: `acme/shop` means the shop in acme.
+NewSlug = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, min_length=1, max_length=64, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$"
+    ),
+]
+# How a request names something that exists: an id, a slug, or `workspace/slug`.
+Reference = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=256)]
 # An event date at the precision the speaker gave; see temporal.py.
 EventDate = Annotated[
     str, StringConstraints(strip_whitespace=True, pattern=r"^\d{4}(-\d{2}(-\d{2})?)?$")
 ]
+# What the database will take, so a bad one is a 422 that says so.
+NewHandle = Annotated[
+    str, StringConstraints(strip_whitespace=True, pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{1,62}$")
+]
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+InviteToken = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 Password = Annotated[str, StringConstraints(min_length=12, max_length=200)]
 
 
@@ -50,8 +65,8 @@ class PasswordChangeIn(StrictModel):
 
 
 class UserIn(StrictModel):
-    handle: Identifier
-    display_name: ShortText
+    handle: NewHandle
+    display_name: Name
     password: Password
     role: Literal["admin", "member"] = "member"
     email: Identifier | None = None
@@ -68,12 +83,31 @@ class ApiKeyIn(StrictModel):
     user_id: Identifier | None = None
 
 
+class DeviceLoginIn(StrictModel):
+    # What the person approving it is shown, so it should name the machine.
+    name: Name
+
+
+class DeviceTokenIn(StrictModel):
+    device_secret: InviteToken
+
+
+class DeviceCodeIn(StrictModel):
+    code: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
+
+
+class SignOutIn(StrictModel):
+    # Also end agents that were let in through the browser.
+    devices: bool = False
+
+
 class EntityIn(StrictModel):
     kind: Literal["project", "product", "company", "person", "custom"]
     name: ShortText
-    slug: Slug | None = None
+    slug: NewSlug | None = None
     description: Annotated[str, StringConstraints(max_length=2000)] = ""
-    visibility: Literal["members", "team"] = "members"
+    # `team` is the whole workspace, `members` only those listed on the entity.
+    visibility: Literal["members", "team"] = "team"
     aliases: list[ShortText] = Field(default_factory=list, max_length=20)
 
 
@@ -89,6 +123,33 @@ class AliasIn(StrictModel):
 
 class MemberIn(StrictModel):
     role: Literal["owner", "member", "viewer"] = "member"
+
+
+class OrganizationIn(StrictModel):
+    name: Name
+    slug: NewSlug | None = None
+
+
+class OrganizationMemberIn(StrictModel):
+    role: Literal["owner", "member", "viewer"]
+
+
+class InviteIn(StrictModel):
+    # Ownership is given to somebody already inside, never by a link.
+    role: Literal["member", "viewer"] = "member"
+    # Who it is for, so the owner can tell open links apart.
+    label: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ""
+
+
+class InviteTokenIn(StrictModel):
+    token: InviteToken
+
+
+class RegisterIn(StrictModel):
+    token: InviteToken
+    handle: NewHandle
+    display_name: Name
+    password: Password
 
 
 class ResolveIn(StrictModel):
@@ -107,7 +168,7 @@ class MessageIn(StrictModel):
     context: dict[str, Any] = Field(default_factory=dict)
     # Where facts from this conversation belong. A slug, `team`, `private`, or
     # omitted for private. Fixed when the session is created.
-    scope: Slug | None = None
+    scope: Reference | None = None
     created_at: AwareDatetime | None = None
 
 
@@ -135,8 +196,8 @@ class MemoryIn(StrictModel):
     confidence: float = Field(default=0.9, ge=0, le=1)
     valid_until: AwareDatetime | None = None
     source_role: Literal["user", "assistant", "agent", "tool", "manual"]
-    scope: Slug | None = None
-    subject: Slug | None = None
+    scope: Reference | None = None
+    subject: Reference | None = None
     # When the described thing happened: YYYY, YYYY-MM or YYYY-MM-DD.
     event_dates: list[EventDate] = Field(default_factory=list, max_length=8)
     # An enduring identity trait every profile should carry.
@@ -155,9 +216,9 @@ class MemoryPatch(StrictModel):
     confidence: float | None = Field(default=None, ge=0, le=1)
     valid_until: AwareDatetime | None = None
     clear_valid_until: bool = False
-    subject: Slug | None = None
+    subject: Reference | None = None
     clear_subject: bool = False
-    scope: Slug | None = None
+    scope: Reference | None = None
     # Moving a fact between scopes changes who can read it, so it must be said
     # out loud rather than inferred from a field appearing in a patch.
     move_scope: bool = False
@@ -173,7 +234,7 @@ class ReviewIn(StrictModel):
 
 class AttentionResolveIn(StrictModel):
     action: Literal["link_entity", "dismiss"]
-    entity: Slug | None = None
+    entity: Reference | None = None
 
 
 class SearchIn(StrictModel):
@@ -182,8 +243,8 @@ class SearchIn(StrictModel):
     kinds: list[Kind] | None = None
     # Narrow the search to particular scopes. Omitted means every scope the
     # caller can read; naming one they cannot is a 403, not an empty result.
-    scopes: list[Slug] | None = None
-    subject: Slug | None = None
+    scopes: list[Reference] | None = None
+    subject: Reference | None = None
     # Omitted means the server's MEMKIT_DEFAULT_POLICY (decisions/0084).
     # "core-retrieval-v2" adds time, reinforcement and inference to v1's fusion;
     # "core-retrieval-v3" also admits assistant-sourced memories at a penalty.
@@ -233,7 +294,7 @@ class ForgetIn(StrictModel):
     ) = None
     ids: list[Identifier] | None = Field(default=None, max_length=500)
     # Narrow to one scope; omitted means every scope the caller may write.
-    scope: Slug | None = None
+    scope: Reference | None = None
     dry_run: bool = True
     # Minimum hybrid score for a query-mode candidate.
     threshold: float = Field(default=0.3, ge=0, le=2)
@@ -266,7 +327,7 @@ class ProfileIn(StrictModel):
     blocks: list[Literal["about", "style", "team", "project", "recent"]] = Field(
         default_factory=lambda: ["about", "style", "team", "project", "recent"]
     )
-    workspace: Slug | None = None
+    workspace: Reference | None = None
     dynamic_days: int = Field(default=30, ge=1, le=3650)
     budget_tokens: int = Field(default=800, ge=1, le=20_000)
     include_untrusted: bool = False
@@ -283,7 +344,7 @@ class ConsolidateIn(StrictModel):
 
 class DreamIn(StrictModel):
     # The scope to dream over; omitted means the caller's own.
-    scope: Slug | None = None
+    scope: Reference | None = None
     max_clusters: int = Field(default=8, ge=1, le=50)
     # Plan clusters without calling a model. On by default, like forget and the
     # CLI: a dream writes links and inferences that change what search returns.
@@ -299,7 +360,7 @@ class PolicyIn(StrictModel):
     name: ShortText
     version: int = Field(ge=1)
     config: dict[str, Any]
-    scope: Slug | None = None
+    scope: Reference | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -318,8 +379,35 @@ ReviewStatus = Literal["pending", "confirmed", "declined"]
 SourceRole = Literal["user", "assistant", "agent", "tool", "manual", "inference"]
 
 
+class WorkspaceView(View):
+    id: str
+    slug: str
+    name: str
+    kind: Literal["personal", "organization"]
+    role: Literal["owner", "member", "viewer"]
+
+
+class OrganizationMemberView(View):
+    user_id: str
+    handle: str
+    display_name: str
+    role: Literal["owner", "member", "viewer"]
+    joined_at: str | None
+    disabled: bool
+
+
+class InviteView(View):
+    id: str
+    role: Literal["member", "viewer"]
+    label: str
+    invited_by: str
+    created_at: str | None
+    expires_at: str | None
+
+
 class ScopeView(View):
     id: str
+    workspace_id: str
     slug: str
     kind: EntityKind
     name: str
@@ -334,6 +422,9 @@ class PrincipalView(View):
     auth_kind: Literal["api_key", "session"]
     own_entity_id: str
     team_entity_id: str | None
+    # The workspace this request selected; null means all of them.
+    workspace_id: str | None
+    workspaces: list[WorkspaceView]
     scopes: list[ScopeView]
 
 
@@ -356,6 +447,47 @@ class ApiKeyView(View):
     created_at: str | None
     last_used_at: str | None
     revoked_at: str | None
+    # Days without use after which it stops working; null never does.
+    idle_days: int | None
+    expires_at: str | None
+
+
+class DeviceLoginOut(View):
+    device_secret: str
+    user_code: str
+    # Where the person approves it. The code is in the fragment, which browsers
+    # do not send, so it stays out of access logs.
+    approve_path: str
+    expires_at: str
+    poll_seconds: int
+
+
+class DeviceTokenOut(View):
+    status: Literal["pending", "denied", "approved"]
+    token: str | None
+    key_id: str | None
+    handle: str | None
+
+
+class DeviceRequestOut(View):
+    name: str
+    user_code: str
+    address: str | None
+    created_at: str
+    expires_at: str
+
+
+class BrowserSessionView(View):
+    id: str
+    created_at: str
+    last_seen_at: str
+    address: str | None
+    user_agent: str | None
+    current: bool
+
+
+class BrowserSessionsOut(View):
+    items: list[BrowserSessionView]
 
 
 class EntityMemberView(View):
@@ -367,6 +499,7 @@ class EntityMemberView(View):
 
 class EntityView(View):
     id: str
+    workspace_id: str
     kind: EntityKind
     name: str
     slug: str
@@ -403,6 +536,7 @@ class MemorySummary(View):
 
 
 class MemoryRecord(MemorySummary):
+    workspace_id: NotRequired[str]
     author: str | None
     context: dict[str, Any]
     valid_until: str | None
@@ -412,6 +546,16 @@ class MemoryRecord(MemorySummary):
     extraction_version: NotRequired[str]
     writable: NotRequired[bool]
     sessions: NotRequired[list[str]]
+
+
+class Facet(View):
+    value: str
+    count: int
+
+
+class MemoryFacetsOut(View):
+    kinds: list[Facet]
+    tags: list[Facet]
 
 
 class EvidenceSpan(View):
@@ -895,6 +1039,24 @@ class SessionOut(StrictModel):
     csrf_required_header: str = auth.CSRF_HEADER
 
 
+class InvitePreviewOut(StrictModel):
+    organization: str
+    invited_by: str
+    role: Literal["member", "viewer"]
+    expires_at: str
+
+
+class InviteCreatedOut(StrictModel):
+    id: str
+    role: Literal["member", "viewer"]
+    label: str
+    invited_by: str
+    created_at: str
+    expires_at: str
+    # The only time this value exists outside the caller's hands.
+    token: str
+
+
 class KeyCreatedOut(StrictModel):
     id: str
     name: str
@@ -968,6 +1130,14 @@ class MetricsOut(FlexibleOut):
 
 class UsersOut(ItemsOut):
     items: list[UserView]
+
+
+class OrganizationMembersOut(ItemsOut):
+    items: list[OrganizationMemberView]
+
+
+class InvitesOut(ItemsOut):
+    items: list[InviteView]
 
 
 class ApiKeysOut(ItemsOut):

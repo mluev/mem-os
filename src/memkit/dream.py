@@ -287,6 +287,7 @@ def run(
             project=project,
             location=location,
             user_id=user_id,
+            scope_id=scope_id,
             job_id=job_id,
             # The inferences are kept as memories with their premises; the raw
             # answer would keep teammates' memory text past their erasure.

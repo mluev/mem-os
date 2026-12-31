@@ -19,25 +19,35 @@ from tests.fixtures import apply, make_db, make_session, seed_team
 
 
 class ExtractionCase(unittest.TestCase):
-    """A seeded team, one session, and one cited user turn to build ops against."""
+    """A seeded team, one session, and one cited user turn to build ops against.
+
+    The session is in Alice's personal workspace unless a class says otherwise.
+    """
+
+    in_organization = False
 
     def setUp(self) -> None:
         self.conn = make_db(seed=False)
         self.team = seed_team(self.conn)
-        make_session(self.conn, self.team)
+        self.session_scope = (
+            self.team.team_id if self.in_organization else self.team.scope_of("alice")
+        )
+        make_session(self.conn, self.team, scope=self.session_scope)
         with self.conn.transaction():
             message_id, _, _ = store.add_message(
                 self.conn,
                 session_id="s-1",
                 user_id=self.team.alice_id,
-                scope_id=self.team.scope_of("alice"),
+                scope_id=self.session_scope,
                 agent_id="chat",
                 role="user",
                 content="I prefer pnpm",
                 context={"workspace": "mem-os"},
             )
         self.message_id = message_id
-        self.block = entities.for_prompt(self.conn, user_id=self.team.alice_id)
+        self.block = entities.for_prompt(
+            self.conn, user_id=self.team.alice_id, workspace_id=self.session_scope
+        )
         self.entity_map = {str(index + 1): item["id"] for index, item in enumerate(self.block)}
 
     def tearDown(self) -> None:
@@ -70,6 +80,7 @@ class ExtractionCase(unittest.TestCase):
         kw.setdefault("context", {"workspace": "mem-os"})
         kw.setdefault("source_message_ids", [self.message_id])
         kw.setdefault("entity_map", self.entity_map)
+        kw.setdefault("scope_id", self.session_scope)
         with self.conn.transaction():
             return apply(self.conn, self.team, list(ops), **kw)
 
@@ -254,6 +265,8 @@ class RoutingTest(ExtractionCase):
     stated for.
     """
 
+    in_organization = True
+
     def test_a_fact_about_a_teammate_becomes_a_team_fact_about_them(self) -> None:
         outcome = self.run_ops(
             self.op(text="Bob prefers dark mode", subject=self.ref("Bob Petrov"))
@@ -272,19 +285,6 @@ class RoutingTest(ExtractionCase):
         self.assertEqual(str(row["scope_id"]), self.team.project_id)
         self.assertIsNone(row["subject_id"])
 
-    def test_a_speaker_fact_stays_private_while_a_project_is_on_the_table(self) -> None:
-        """The speaker is the default, and a listed project is not gravity.
-
-        A session working inside a project shows that project in the block every
-        call. If merely being listed were enough to attract facts, everything
-        anyone said at work would become team-readable.
-        """
-        outcome = self.run_ops(self.op(), context={"source_workspace": "mem-os"})
-        self.assertEqual(outcome.added, 1)
-        row = self.memories()[0]
-        self.assertEqual(str(row["scope_id"]), self.team.scope_of("alice"))
-        self.assertIsNone(row["subject_id"])
-
     def test_an_unplaceable_name_keeps_the_fact_private_and_asks_a_human(self) -> None:
         """Guessing which teammate was meant puts a claim on the wrong profile.
 
@@ -298,7 +298,9 @@ class RoutingTest(ExtractionCase):
         self.assertIsNone(row["subject_id"])
         attention = self.conn.execute("SELECT * FROM needs_attention").fetchone()
         self.assertEqual(attention["kind"], "unresolved_mention")
-        self.assertEqual(attention["payload"], {"name": "Дмитрий"})
+        self.assertEqual(
+            attention["payload"], {"name": "Дмитрий", "workspace_id": self.team.team_id}
+        )
         self.assertEqual(str(attention["ref_memory_id"]), str(row["id"]))
 
     def test_a_fabricated_entity_number_is_dropped(self) -> None:
@@ -342,6 +344,39 @@ class RoutingTest(ExtractionCase):
         """
         outcome = self.run_ops(self.op(op="DELETE", id=str(uuid.uuid4()), text=None, evidence=[]))
         self.assertEqual((outcome.applied, outcome.skipped), (0, 1))
+
+
+class PersonalRoutingTest(ExtractionCase):
+    """A personal conversation files into the speaker's own workspace, always.
+
+    Belonging to an organization must not be gravity: if a colleague's name or
+    a shared project were enough to attract facts, what people say in private
+    would become readable at work.
+    """
+
+    def test_the_organization_is_not_on_the_table(self) -> None:
+        self.assertEqual([item["name"] for item in self.block], ["Alice Ivanova"])
+
+    def test_a_speaker_fact_stays_private(self) -> None:
+        outcome = self.run_ops(self.op(), context={"source_workspace": "mem-os"})
+        self.assertEqual(outcome.added, 1)
+        row = self.memories()[0]
+        self.assertEqual(str(row["scope_id"]), self.team.scope_of("alice"))
+        self.assertIsNone(row["subject_id"])
+
+    def test_a_fact_about_a_colleague_names_them_and_stays_private(self) -> None:
+        outcome = self.run_ops(self.op(text="Bob is hard to work with", subject_name="Bob Petrov"))
+        self.assertEqual((outcome.added, outcome.unresolved_mentions), (1, 0))
+        row = self.memories()[0]
+        self.assertEqual(str(row["scope_id"]), self.team.scope_of("alice"))
+        self.assertEqual(str(row["subject_id"]), self.team.scope_of("bob"))
+
+    def test_an_operation_cannot_be_steered_into_the_organization(self) -> None:
+        """Even with a number that maps there, as a replayed response might have."""
+        for target in (self.team.team_id, self.team.project_id):
+            outcome = self.run_ops(self.op(scope=2), entity_map={**self.entity_map, "2": target})
+            self.assertEqual(outcome.rejections[0]["reason"], "scope_not_allowed")
+        self.assertEqual(self.memories(), [])
 
 
 if __name__ == "__main__":

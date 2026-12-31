@@ -58,7 +58,6 @@ def main():
             vectors.ensure_collections(index)
         memory_ids, message_ids = {}, {}
         with conn.transaction():
-            entities.ensure_team(conn, name="Fictional context diagnostic")
             user = users.create(
                 conn,
                 handle="fictional-context",

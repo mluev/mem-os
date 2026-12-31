@@ -408,7 +408,7 @@ def main() -> int:
             **credentials,
         )
         config._settings = settings
-        from memkit import auth, entities, policies, retrieval, users
+        from memkit import auth, policies, retrieval, users
 
         from .semantic_hybrid import disposable_postgres
 
@@ -416,7 +416,6 @@ def main() -> int:
             settings.database_url = conn.info.dsn
             settings.qdrant_url = qdrant_url
             with conn.transaction():
-                entities.ensure_team(conn, name="Readiness fictional team")
                 user = users.create(
                     conn,
                     handle="readiness",

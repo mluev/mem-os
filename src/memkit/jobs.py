@@ -15,6 +15,7 @@ import psycopg
 from psycopg.conninfo import make_conninfo
 from psycopg.types.json import Jsonb
 
+from .config import get_settings
 from .db import ConnectionPool, Row, advisory_lock, connect, transaction, utcnow
 
 logger = logging.getLogger(__name__)
@@ -349,7 +350,18 @@ def reserve_budget(
     limit_usd: float,
     job_id: str | None = None,
     user_id: str | None = None,
+    scope_id: str | None = None,
+    workspace_limit_usd: float | None = None,
 ) -> str:
+    """Hold money for a call, or refuse it.
+
+    Two ceilings apply: the instance's, and the share one workspace may use, so
+    a busy organization cannot spend everybody's month. `scope_id` is any scope
+    in the workspace the call works for; a call for nobody in particular counts
+    against the instance alone. The workspace share defaults to the setting.
+    """
+    if workspace_limit_usd is None:
+        workspace_limit_usd = get_settings().workspace_monthly_cost_limit_usd
     if amount_usd < 0:
         raise ValueError("budget reservation must be non-negative")
     reservation_id = str(uuid.uuid4())
@@ -380,11 +392,30 @@ def reserve_budget(
             raise BudgetExceeded(
                 f"cost ceiling exceeded: {spent + reserved + amount_usd:.6f} > {limit_usd:.6f}"
             )
+        if scope_id is not None and workspace_limit_usd:
+            used = float(
+                conn.execute(
+                    """SELECT (SELECT COALESCE(SUM(j.cost_usd),0) FROM judge_runs j
+                                WHERE j.workspace_id=e.workspace_id
+                                  AND to_char(j.created_at AT TIME ZONE 'UTC','YYYY-MM')=%(period)s)
+                            + (SELECT COALESCE(SUM(b.reserved_usd),0) FROM budget_reservations b
+                                WHERE b.workspace_id=e.workspace_id
+                                  AND b.period=%(period)s AND b.status='active') AS total
+                         FROM entities e WHERE e.id=%(scope)s""",
+                    {"period": period, "scope": scope_id},
+                ).fetchone()["total"]
+            )
+            if used + amount_usd > workspace_limit_usd + 1e-12:
+                raise BudgetExceeded(
+                    f"workspace ceiling exceeded: {used + amount_usd:.6f} "
+                    f"> {workspace_limit_usd:.6f}"
+                )
         conn.execute(
             """INSERT INTO budget_reservations
-               (id,job_id,user_id,period,reserved_usd,status,created_at,updated_at)
-               VALUES (%s,%s,%s,%s,%s,'active',%s,%s)""",
-            (reservation_id, job_id, user_id, period, amount_usd, now, now),
+               (id,job_id,user_id,workspace_id,period,reserved_usd,status,created_at,updated_at)
+               VALUES (%s,%s,%s,(SELECT workspace_id FROM entities WHERE id=%s),
+                       %s,%s,'active',%s,%s)""",
+            (reservation_id, job_id, user_id, scope_id, period, amount_usd, now, now),
         )
     return reservation_id
 

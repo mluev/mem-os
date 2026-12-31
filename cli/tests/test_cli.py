@@ -25,6 +25,7 @@ def clean_config(tmp_path, monkeypatch):
         "MEMOS_API_KEY",
         "MEMKIT_BASE_URL",
         "MEMKIT_API_KEY",
+        "MEMOS_WORKSPACE",
     ):
         monkeypatch.delenv(key, raising=False)
 

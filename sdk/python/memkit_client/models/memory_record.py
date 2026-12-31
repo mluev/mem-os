@@ -50,6 +50,7 @@ class MemoryRecord:
         retrieval_count (int | Unset):
         sessions (list[str] | Unset):
         source_count (int | Unset):
+        workspace_id (str | Unset):
         writable (bool | Unset):
     """
 
@@ -81,6 +82,7 @@ class MemoryRecord:
     retrieval_count: int | Unset = UNSET
     sessions: list[str] | Unset = UNSET
     source_count: int | Unset = UNSET
+    workspace_id: str | Unset = UNSET
     writable: bool | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
@@ -165,6 +167,8 @@ class MemoryRecord:
 
         source_count = self.source_count
 
+        workspace_id = self.workspace_id
+
         writable = self.writable
 
         field_dict: dict[str, Any] = {}
@@ -210,6 +214,8 @@ class MemoryRecord:
             field_dict["sessions"] = sessions
         if source_count is not UNSET:
             field_dict["source_count"] = source_count
+        if workspace_id is not UNSET:
+            field_dict["workspace_id"] = workspace_id
         if writable is not UNSET:
             field_dict["writable"] = writable
 
@@ -338,6 +344,8 @@ class MemoryRecord:
 
         source_count = d.pop("source_count", UNSET)
 
+        workspace_id = d.pop("workspace_id", UNSET)
+
         writable = d.pop("writable", UNSET)
 
         memory_record = cls(
@@ -369,6 +377,7 @@ class MemoryRecord:
             retrieval_count=retrieval_count,
             sessions=sessions,
             source_count=source_count,
+            workspace_id=workspace_id,
             writable=writable,
         )
 

@@ -29,7 +29,7 @@ from tests.test_verification_regressions import FilterAwareQdrant
 class PrivacyTestCase(unittest.TestCase):
     def setUp(self) -> None:
         self.conn = make_conn(seed=False)
-        self.team = seed_team(self.conn)
+        self.team = seed_team(self.conn, bob_role="owner")
         self.alice_scope = self.team.scope_of("alice")
         self.bob_scope = self.team.scope_of("bob")
         self.qdrant = FilterAwareQdrant()

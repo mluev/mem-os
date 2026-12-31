@@ -23,6 +23,7 @@ from __future__ import annotations
 import logging
 import re
 import time
+from collections.abc import Sequence
 from typing import Any
 
 from qdrant_client import QdrantClient, models
@@ -330,14 +331,14 @@ def swap_aliases(client: QdrantClient, generations: dict[str, str]) -> None:
     client.update_collection_aliases(change_aliases_operations=operations)
 
 
-def erase_user_indices(client: QdrantClient, *, user_id: str, private_scope_id: str) -> None:
+def erase_user_indices(client: QdrantClient, *, user_id: str, scope_ids: Sequence[str]) -> None:
     """Erase actual collections, including retired generations hidden by aliases."""
     for item in client.get_collections().collections:
         name = str(item.name)
         if re.fullmatch(r"memories(?:__g\d+)?", name):
-            # The private scope, and the shared inferences dreamt in the user's name.
+            # The personal workspace, and the shared inferences dreamt in the user's name.
             selections = [
-                [keyword("scope_id", private_scope_id)],
+                [keyword("scope_id", list(scope_ids))],
                 [keyword("author_id", user_id), keyword("source_role", INFERENCE)],
             ]
         elif re.fullmatch(r"raw(?:__g\d+)?", name):

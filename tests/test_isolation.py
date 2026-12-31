@@ -343,7 +343,9 @@ class SessionOwnershipTest(IsolationTestCase):
 class CredentialTest(IsolationTestCase):
     def test_a_revoked_key_stops_working_immediately(self) -> None:
         """Revocation is checked on every request, not cached with the key."""
-        minted = self.client.post("/v1/api-keys", headers=self.as_bob, json={"name": "laptop"})
+        minted = self.client.post(
+            "/v1/api-keys", headers=self.login("bob"), json={"name": "laptop"}
+        )
         self.assertEqual(minted.status_code, 201, minted.text)
         header = {"X-API-Key": minted.json()["secret"]}
         self.assertEqual(self.client.get("/v1/auth/me", headers=header).status_code, 200)
@@ -367,7 +369,9 @@ class CredentialTest(IsolationTestCase):
         self.assertEqual(self.client.get("/v1/auth/me", headers=self.as_bob).status_code, 401)
 
     def test_a_member_cannot_revoke_a_teammates_key(self) -> None:
-        minted = self.client.post("/v1/api-keys", headers=self.auth, json={"name": "alice-laptop"})
+        minted = self.client.post(
+            "/v1/api-keys", headers=self.login(), json={"name": "alice-laptop"}
+        )
         self.assertEqual(
             self.client.delete(
                 f"/v1/api-keys/{minted.json()['id']}", headers=self.as_bob

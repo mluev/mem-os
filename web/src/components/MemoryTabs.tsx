@@ -192,7 +192,7 @@ export function HistoryTab({
           </p>
           <Link
             className="header-link"
-            to="/judge-runs/$runId"
+            from="/w/$workspace" to="/w/$workspace/judge-runs/$runId"
             params={{ runId: String(memory.judge_run_id) }}
           >
             Open the run <ExternalLink size={12} />
@@ -282,7 +282,7 @@ export function RelationsTab({ memory }: { memory: TeamMemory }) {
           <dt>Scope — the space that holds it</dt>
           <dd>
             {memory.scope_slug ? (
-              <Link to="/entities/$slug" params={{ slug: memory.scope_slug }} style={LINKED}>
+              <Link from="/w/$workspace" to="/w/$workspace/entities/$slug" params={{ slug: memory.scope_slug }} style={LINKED}>
                 {memory.scope ?? memory.scope_slug}
               </Link>
             ) : (
@@ -294,7 +294,7 @@ export function RelationsTab({ memory }: { memory: TeamMemory }) {
           <dt>Subject — who it is about</dt>
           <dd>
             {memory.subject_slug ? (
-              <Link to="/entities/$slug" params={{ slug: memory.subject_slug }} style={LINKED}>
+              <Link from="/w/$workspace" to="/w/$workspace/entities/$slug" params={{ slug: memory.subject_slug }} style={LINKED}>
                 {memory.subject ?? memory.subject_slug}
               </Link>
             ) : (
@@ -342,7 +342,7 @@ export function RelationsTab({ memory }: { memory: TeamMemory }) {
             <Link
               className="button button-secondary button-sm"
               key={session}
-              to="/sessions/$sessionId"
+              from="/w/$workspace" to="/w/$workspace/sessions/$sessionId"
               params={{ sessionId: session }}
             >
               <span className="mono">{session}</span>

@@ -66,7 +66,10 @@ export interface paths {
         put?: never;
         /**
          * Start Consolidation
-         * @description Consolidate the caller's scopes, or every scope for an administrator.
+         * @description Consolidate the caller's scopes.
+         *
+         *     The same for an administrator: the plan names memories, and the daily pass
+         *     already covers the whole instance.
          */
         post: operations["start_consolidation_v1_admin_consolidate_post"];
         delete?: never;
@@ -99,7 +102,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Judge Runs */
+        /**
+         * List Judge Runs
+         * @description The caller's model calls. An administrator also sees what others' cost.
+         */
         get: operations["list_judge_runs_v1_admin_judge_runs_get"];
         put?: never;
         post?: never;
@@ -194,8 +200,8 @@ export interface paths {
          * List Sessions
          * @description Conversations, with what each one produced.
          *
-         *     Administrators see the instance; everyone else sees their own, because a
-         *     transcript is the rawest thing the system holds.
+         *     The caller's own, and those held in a scope they share. The administrator
+         *     role adds nothing: a transcript is the rawest thing the system holds.
          */
         get: operations["list_sessions_v1_admin_sessions_get"];
         put?: never;
@@ -370,6 +376,10 @@ export interface paths {
         /**
          * Create Api Key
          * @description Mint a key. The secret is returned once and never stored in the clear.
+         *
+         *     Only ever for the caller. A key opens everything its person can reach, so
+         *     an administrator who could mint one for somebody else could read them. And
+         *     only from a signed-in browser, so a leaked key cannot replace itself.
          */
         post: operations["create_api_key_v1_api_keys_post"];
         delete?: never;
@@ -413,6 +423,103 @@ export interface paths {
          *     additional change explicitly.
          */
         post: operations["resolve_attention_v1_attention__item_id__resolve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/device": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Device Login
+         * @description Ask to be let in. Somebody signed in to the dashboard has to approve it.
+         */
+        post: operations["start_device_login_v1_auth_device_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/device/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Device Login
+         * @description Let the machine in as the caller. It can then reach all they can.
+         */
+        post: operations["approve_device_login_v1_auth_device_approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/device/deny": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deny Device Login */
+        post: operations["deny_device_login_v1_auth_device_deny_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/device/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look Up Device Login
+         * @description Which machine is asking, so the person can tell whether it is theirs.
+         */
+        post: operations["look_up_device_login_v1_auth_device_lookup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/device/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Collect Device Token
+         * @description Exchange an approved login for its key. It is handed over once.
+         */
+        post: operations["collect_device_token_v1_auth_device_token_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -466,7 +573,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Whoami */
+        /**
+         * Whoami
+         * @description Who is calling. Opening the dashboard also renews its cookie.
+         *
+         *     The session is extended on every request, but a cookie keeps the date it was
+         *     set with, so without this a daily visitor would still be asked to sign in.
+         */
         get: operations["whoami_v1_auth_me_get"];
         put?: never;
         post?: never;
@@ -493,6 +606,63 @@ export interface paths {
          *     that somebody else may have had it.
          */
         post: operations["change_password_v1_auth_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Browser Sessions
+         * @description The browsers the caller is signed in on.
+         */
+        get: operations["list_browser_sessions_v1_auth_sessions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/sessions/{browser_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** End Browser Session */
+        delete: operations["end_browser_session_v1_auth_sessions__browser_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/sign-out-others": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign Out Others
+         * @description End every other browser session and, if asked, every approved agent.
+         */
+        post: operations["sign_out_others_v1_auth_sign_out_others_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -534,7 +704,12 @@ export interface paths {
         /** List Entities */
         get: operations["list_entities_v1_entities_get"];
         put?: never;
-        /** Create Entity */
+        /**
+         * Create Entity
+         * @description Create something to remember about, in the selected workspace.
+         *
+         *     With none selected it is personal, like any other unaddressed write.
+         */
         post: operations["create_entity_v1_entities_post"];
         delete?: never;
         options?: never;
@@ -648,7 +823,13 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Put Member */
+        /**
+         * Put Member
+         * @description List somebody on an entity, from the organization it belongs to.
+         *
+         *     Nobody can be let into one project from outside: membership of the
+         *     organization comes first, and a personal project has no members.
+         */
         put: operations["put_member_v1_entities__slug__members__user_id__put"];
         post?: never;
         /** Delete Member */
@@ -736,6 +917,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/invites/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Invite
+         * @description Join with the account already signed in.
+         */
+        post: operations["accept_invite_v1_invites_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invites/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Invite
+         * @description What a link opens. A POST, so the secret stays out of logs and history.
+         */
+        post: operations["preview_invite_v1_invites_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invites/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register With Invite
+         * @description Create an account, join, and sign in, or do none of it.
+         *
+         *     The link is checked before the password is hashed: hashing is slow on
+         *     purpose, and must not be something a stranger can make the server do.
+         */
+        post: operations["register_with_invite_v1_invites_register_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/jobs": {
         parameters: {
             query?: never;
@@ -743,7 +987,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Jobs */
+        /**
+         * List Jobs
+         * @description The caller's jobs. An administrator also sees that others' ran, not what they said.
+         */
         get: operations["list_jobs_v1_jobs_get"];
         put?: never;
         post?: never;
@@ -833,6 +1080,28 @@ export interface paths {
          *     else -- a shared scope, or a model-authored write -- starts pending.
          */
         post: operations["post_memory_v1_memories_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/memories/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Memory Facets
+         * @description The kinds and tags in use here, the most used first, for filling filters.
+         *
+         *     Both are free text, so nothing but the memories themselves can list them.
+         */
+        get: operations["memory_facets_v1_memories_facets_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -985,6 +1254,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Organization
+         * @description Create an organization, owned by whoever creates it.
+         */
+        post: operations["create_organization_v1_organizations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organization}/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Invites
+         * @description Links that still work. The secret in each is not kept, so not shown.
+         */
+        get: operations["list_invites_v1_organizations__organization__invites_get"];
+        put?: never;
+        /**
+         * Create Invite
+         * @description Make a link that lets one person in. It is returned once.
+         */
+        post: operations["create_invite_v1_organizations__organization__invites_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organization}/invites/{invite_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke Invite */
+        delete: operations["revoke_invite_v1_organizations__organization__invites__invite_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organization}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Organization Members */
+        get: operations["list_organization_members_v1_organizations__organization__members_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organization}/members/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Organization Member
+         * @description Remove a member, or leave. What they recorded there stays.
+         */
+        delete: operations["remove_organization_member_v1_organizations__organization__members__user_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Patch Organization Member
+         * @description Change what a member may do. Somebody not in yet has to be invited.
+         */
+        patch: operations["patch_organization_member_v1_organizations__organization__members__user_id__patch"];
+        trace?: never;
+    };
     "/v1/policies": {
         parameters: {
             query?: never;
@@ -1125,11 +1496,13 @@ export interface paths {
         };
         /**
          * List Users
-         * @description Everyone on the team.
+         * @description The people the caller shares an organization with.
          *
-         *     Not admin-only: a team memory system is unusable if you cannot see who your
-         *     teammates are, and a fact can name any of them as its subject. Only
-         *     identity is exposed here, never credentials.
+         *     Not admin-only: shared memory is unusable if you cannot see who your
+         *     colleagues are, and a fact can name any of them as its subject. Strangers on
+         *     the same instance are not listed. Email and key activity are for the person
+         *     themselves and for the administrator, who manages accounts and so sees
+         *     every one of them unless a workspace is selected.
          */
         get: operations["list_users_v1_users_get"];
         put?: never;
@@ -1178,8 +1551,10 @@ export interface paths {
          * @description Erase one user's private data.
          *
          *     A user may erase themselves; only an administrator may erase somebody else.
-         *     Memories they authored in shared scopes are the team's record and are not
-         *     removed -- the job refuses rather than deleting them, and says how many.
+         *     Memories they authored in shared scopes are the organization's record and
+         *     are not removed -- the job refuses rather than deleting them, and says how
+         *     many. It also refuses to leave an organization's other members without an
+         *     owner.
          */
         post: operations["erase_user_data_v1_users__user_id__erase_post"];
         delete?: never;
@@ -1222,8 +1597,12 @@ export interface components {
         ApiKeyView: {
             /** Created At */
             created_at: string | null;
+            /** Expires At */
+            expires_at: string | null;
             /** Id */
             id: string;
+            /** Idle Days */
+            idle_days: number | null;
             /** Key Prefix */
             key_prefix: string;
             /** Last Used At */
@@ -1291,6 +1670,30 @@ export interface components {
                 [key: string]: unknown;
             }[];
         };
+        /** BrowserSessionView */
+        BrowserSessionView: {
+            /** Address */
+            address: string | null;
+            /** Created At */
+            created_at: string;
+            /** Current */
+            current: boolean;
+            /** Id */
+            id: string;
+            /** Last Seen At */
+            last_seen_at: string;
+            /** User Agent */
+            user_agent: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** BrowserSessionsOut */
+        BrowserSessionsOut: {
+            /** Items */
+            items: components["schemas"]["BrowserSessionView"][];
+        } & {
+            [key: string]: unknown;
+        };
         /** ConsolidateIn */
         ConsolidateIn: {
             /**
@@ -1308,6 +1711,67 @@ export interface components {
         DatabaseHealth: {
             /** Schema Version */
             schema_version: number | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** DeviceCodeIn */
+        DeviceCodeIn: {
+            /** Code */
+            code: string;
+        };
+        /** DeviceLoginIn */
+        DeviceLoginIn: {
+            /** Name */
+            name: string;
+        };
+        /** DeviceLoginOut */
+        DeviceLoginOut: {
+            /** Approve Path */
+            approve_path: string;
+            /** Device Secret */
+            device_secret: string;
+            /** Expires At */
+            expires_at: string;
+            /** Poll Seconds */
+            poll_seconds: number;
+            /** User Code */
+            user_code: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** DeviceRequestOut */
+        DeviceRequestOut: {
+            /** Address */
+            address: string | null;
+            /** Created At */
+            created_at: string;
+            /** Expires At */
+            expires_at: string;
+            /** Name */
+            name: string;
+            /** User Code */
+            user_code: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** DeviceTokenIn */
+        DeviceTokenIn: {
+            /** Device Secret */
+            device_secret: string;
+        };
+        /** DeviceTokenOut */
+        DeviceTokenOut: {
+            /** Handle */
+            handle: string | null;
+            /** Key Id */
+            key_id: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "denied" | "approved";
+            /** Token */
+            token: string | null;
         } & {
             [key: string]: unknown;
         };
@@ -1376,7 +1840,7 @@ export interface components {
             slug?: string | null;
             /**
              * Visibility
-             * @default members
+             * @default team
              * @enum {string}
              */
             visibility: "members" | "team";
@@ -1503,6 +1967,8 @@ export interface components {
              * @enum {string}
              */
             visibility: "members" | "team";
+            /** Workspace Id */
+            workspace_id: string;
             /** Writable */
             writable: boolean;
         } & {
@@ -1544,6 +2010,15 @@ export interface components {
             supported_revisions?: number[];
             /** Verified */
             verified: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        /** Facet */
+        Facet: {
+            /** Count */
+            count: number;
+            /** Value */
+            value: string;
         } & {
             [key: string]: unknown;
         };
@@ -1650,6 +2125,84 @@ export interface components {
             qdrant_active: number | null;
         } & {
             [key: string]: unknown;
+        };
+        /** InviteCreatedOut */
+        InviteCreatedOut: {
+            /** Created At */
+            created_at: string;
+            /** Expires At */
+            expires_at: string;
+            /** Id */
+            id: string;
+            /** Invited By */
+            invited_by: string;
+            /** Label */
+            label: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "member" | "viewer";
+            /** Token */
+            token: string;
+        };
+        /** InviteIn */
+        InviteIn: {
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+            /**
+             * Role
+             * @default member
+             * @enum {string}
+             */
+            role: "member" | "viewer";
+        };
+        /** InvitePreviewOut */
+        InvitePreviewOut: {
+            /** Expires At */
+            expires_at: string;
+            /** Invited By */
+            invited_by: string;
+            /** Organization */
+            organization: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "member" | "viewer";
+        };
+        /** InviteTokenIn */
+        InviteTokenIn: {
+            /** Token */
+            token: string;
+        };
+        /** InviteView */
+        InviteView: {
+            /** Created At */
+            created_at: string | null;
+            /** Expires At */
+            expires_at: string | null;
+            /** Id */
+            id: string;
+            /** Invited By */
+            invited_by: string;
+            /** Label */
+            label: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "member" | "viewer";
+        } & {
+            [key: string]: unknown;
+        };
+        /** InvitesOut */
+        InvitesOut: {
+            /** Items */
+            items: components["schemas"]["InviteView"][];
         };
         /** ItemsOut */
         ItemsOut: {
@@ -1863,6 +2416,15 @@ export interface components {
             /** Stored */
             stored: boolean;
         };
+        /** MemoryFacetsOut */
+        MemoryFacetsOut: {
+            /** Kinds */
+            kinds: components["schemas"]["Facet"][];
+            /** Tags */
+            tags: components["schemas"]["Facet"][];
+        } & {
+            [key: string]: unknown;
+        };
         /** MemoryHistoryOut */
         MemoryHistoryOut: {
             memory: components["schemas"]["MemorySummary"];
@@ -2050,6 +2612,8 @@ export interface components {
             updated_at: string | null;
             /** Valid Until */
             valid_until: string | null;
+            /** Workspace Id */
+            workspace_id?: string;
             /** Writable */
             writable?: boolean;
         } & {
@@ -2340,6 +2904,46 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** OrganizationIn */
+        OrganizationIn: {
+            /** Name */
+            name: string;
+            /** Slug */
+            slug?: string | null;
+        };
+        /** OrganizationMemberIn */
+        OrganizationMemberIn: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "owner" | "member" | "viewer";
+        };
+        /** OrganizationMemberView */
+        OrganizationMemberView: {
+            /** Disabled */
+            disabled: boolean;
+            /** Display Name */
+            display_name: string;
+            /** Handle */
+            handle: string;
+            /** Joined At */
+            joined_at: string | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "owner" | "member" | "viewer";
+            /** User Id */
+            user_id: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** OrganizationMembersOut */
+        OrganizationMembersOut: {
+            /** Items */
+            items: components["schemas"]["OrganizationMemberView"][];
+        };
         /** OutboxHealth */
         OutboxHealth: {
             /** Pending */
@@ -2491,6 +3095,10 @@ export interface components {
             scopes: components["schemas"]["ScopeView"][];
             /** Team Entity Id */
             team_entity_id: string | null;
+            /** Workspace Id */
+            workspace_id: string | null;
+            /** Workspaces */
+            workspaces: components["schemas"]["WorkspaceView"][];
         } & {
             [key: string]: unknown;
         };
@@ -2585,6 +3193,17 @@ export interface components {
             qdrant: boolean;
             /** Ready */
             ready: boolean;
+        };
+        /** RegisterIn */
+        RegisterIn: {
+            /** Display Name */
+            display_name: string;
+            /** Handle */
+            handle: string;
+            /** Password */
+            password: string;
+            /** Token */
+            token: string;
         };
         /** ReplayIn */
         ReplayIn: {
@@ -2812,6 +3431,8 @@ export interface components {
             name: string;
             /** Slug */
             slug: string;
+            /** Workspace Id */
+            workspace_id: string;
             /** Writable */
             writable: boolean;
         } & {
@@ -3087,6 +3708,14 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** SignOutIn */
+        SignOutIn: {
+            /**
+             * Devices
+             * @default false
+             */
+            devices: boolean;
+        };
         /** StageLatency */
         StageLatency: {
             /** P50 */
@@ -3200,6 +3829,27 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** WorkspaceView */
+        WorkspaceView: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "personal" | "organization";
+            /** Name */
+            name: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "owner" | "member" | "viewer";
+            /** Slug */
+            slug: string;
+        } & {
+            [key: string]: unknown;
+        };
     };
     responses: never;
     parameters: never;
@@ -3254,6 +3904,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -3287,6 +3938,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -3324,6 +3976,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -3359,6 +4012,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -3392,6 +4046,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 run_id: number;
@@ -3427,6 +4082,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -3460,6 +4116,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -3497,6 +4154,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -3533,6 +4191,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -3566,6 +4225,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 session_id: string;
@@ -3604,6 +4264,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 session_id: string;
@@ -3641,6 +4302,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -3677,6 +4339,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -3712,6 +4375,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -3747,6 +4411,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -3782,6 +4447,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -3817,6 +4483,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -3850,6 +4517,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -3883,6 +4551,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -3920,6 +4589,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 key_id: string;
@@ -3955,6 +4625,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 item_id: string;
@@ -3976,6 +4647,186 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FlexibleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_device_login_v1_auth_device_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceLoginIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceLoginOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_device_login_v1_auth_device_approve_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                memkit_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceCodeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deny_device_login_v1_auth_device_deny_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                memkit_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceCodeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    look_up_device_login_v1_auth_device_lookup_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                memkit_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceCodeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    collect_device_token_v1_auth_device_token_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceTokenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceTokenOut"];
                 };
             };
             /** @description Validation Error */
@@ -4058,6 +4909,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -4091,6 +4943,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -4123,11 +4976,120 @@ export interface operations {
             };
         };
     };
+    list_browser_sessions_v1_auth_sessions_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                memkit_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrowserSessionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_browser_session_v1_auth_sessions__browser_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
+            };
+            path: {
+                browser_id: string;
+            };
+            cookie?: {
+                memkit_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sign_out_others_v1_auth_sign_out_others_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                memkit_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignOutIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     start_dream_v1_dream_post: {
         parameters: {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -4167,6 +5129,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -4200,6 +5163,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -4237,6 +5201,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -4274,6 +5239,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 slug: string;
@@ -4309,6 +5275,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 slug: string;
@@ -4348,6 +5315,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 slug: string;
@@ -4387,6 +5355,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 slug: string;
@@ -4423,6 +5392,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 slug: string;
@@ -4458,6 +5428,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 slug: string;
@@ -4498,6 +5469,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 slug: string;
@@ -4536,6 +5508,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 slug: string;
@@ -4571,6 +5544,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -4608,6 +5582,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -4645,6 +5620,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -4673,6 +5649,110 @@ export interface operations {
             };
         };
     };
+    accept_invite_v1_invites_accept_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                memkit_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteTokenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_invite_v1_invites_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteTokenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitePreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    register_with_invite_v1_invites_register_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_jobs_v1_jobs_get: {
         parameters: {
             query?: {
@@ -4682,6 +5762,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -4715,6 +5796,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 job_id: string;
@@ -4750,6 +5832,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 job_id: string;
@@ -4785,6 +5868,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 job_id: string;
@@ -4836,6 +5920,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -4869,6 +5954,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -4901,11 +5987,46 @@ export interface operations {
             };
         };
     };
+    memory_facets_v1_memories_facets_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                memkit_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryFacetsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     forget_memories_v1_memories_forget_post: {
         parameters: {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -4943,6 +6064,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -4980,6 +6102,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 memory_id: string;
@@ -5017,6 +6140,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 memory_id: string;
@@ -5052,6 +6176,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 memory_id: string;
@@ -5091,6 +6216,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 memory_id: string;
@@ -5128,6 +6254,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 memory_id: string;
@@ -5163,6 +6290,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 memory_id: string;
@@ -5202,6 +6330,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 memory_id: string;
@@ -5232,6 +6361,271 @@ export interface operations {
             };
         };
     };
+    create_organization_v1_organizations_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                memkit_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_invites_v1_organizations__organization__invites_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
+            };
+            path: {
+                organization: string;
+            };
+            cookie?: {
+                memkit_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_invite_v1_organizations__organization__invites_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
+            };
+            path: {
+                organization: string;
+            };
+            cookie?: {
+                memkit_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteCreatedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_invite_v1_organizations__organization__invites__invite_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
+            };
+            path: {
+                organization: string;
+                invite_id: string;
+            };
+            cookie?: {
+                memkit_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_organization_members_v1_organizations__organization__members_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
+            };
+            path: {
+                organization: string;
+            };
+            cookie?: {
+                memkit_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationMembersOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_organization_member_v1_organizations__organization__members__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
+            };
+            path: {
+                organization: string;
+                user_id: string;
+            };
+            cookie?: {
+                memkit_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_organization_member_v1_organizations__organization__members__user_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
+            };
+            path: {
+                organization: string;
+                user_id: string;
+            };
+            cookie?: {
+                memkit_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationMemberIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_policies_v1_policies_get: {
         parameters: {
             query?: {
@@ -5240,6 +6634,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -5273,6 +6668,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -5310,6 +6706,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -5347,6 +6744,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -5386,6 +6784,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -5419,6 +6818,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 retrieval_id: string;
@@ -5462,6 +6862,7 @@ export interface operations {
             };
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -5495,6 +6896,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 session_id: string;
@@ -5530,6 +6932,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -5563,6 +6966,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -5600,6 +7004,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 user_id: string;
@@ -5639,6 +7044,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-requested-with"?: string | null;
+                "x-memkit-workspace"?: string | null;
             };
             path: {
                 user_id: string;

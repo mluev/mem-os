@@ -28,6 +28,11 @@ class FilterAwareQdrant(StubQdrant):
     supposed to be checking.
     """
 
+    @staticmethod
+    def _keyword(stored, match) -> bool:
+        wanted = getattr(match, "any", None)
+        return stored in wanted if wanted is not None else stored == match.value
+
     def delete(self, collection_name, points_selector, wait=True):
         condition = getattr(points_selector, "filter", None)
         if condition is None:
@@ -35,7 +40,9 @@ class FilterAwareQdrant(StubQdrant):
             return
         collection = self._col(collection_name)
         for point_id, payload in list(collection.items()):
-            if all(payload.get(item.key) == item.match.value for item in (condition.must or [])):
+            if all(
+                self._keyword(payload.get(item.key), item.match) for item in condition.must or []
+            ):
                 self.deleted.append(point_id)
                 collection.pop(point_id, None)
 
@@ -43,7 +50,7 @@ class FilterAwareQdrant(StubQdrant):
 class OutboxDeliveryTest(unittest.TestCase):
     def setUp(self) -> None:
         self.conn = make_db(seed=False)
-        self.team = seed_team(self.conn)
+        self.team = seed_team(self.conn, bob_role="owner")
         self.scope_id = self.team.scope_of("alice")
 
     def test_a_newer_write_never_mutates_a_claimed_delivery(self) -> None:

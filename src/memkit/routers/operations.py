@@ -6,6 +6,7 @@ import logging
 from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import psycopg
 from fastapi import (
@@ -34,12 +35,14 @@ from .. import (
 from ..config import Settings, get_settings
 from ..db import iso
 from ..http import (
+    SESSION_READABLE,
     _memory_summary,
     _wake_worker,
     get_conn,
     get_principal,
     judge_configured,
     require_admin,
+    session_access,
 )
 from ..principal import Principal
 from ..schemas import (
@@ -196,12 +199,12 @@ def start_consolidation(
     principal: Principal = Depends(get_principal),
     conn: psycopg.Connection = Depends(get_conn),
 ) -> JobQueuedOut:
-    """Consolidate the caller's scopes, or every scope for an administrator."""
-    scope_ids = (
-        [str(row["id"]) for row in conn.execute("SELECT id FROM entities")]
-        if principal.is_admin
-        else sorted(principal.writable_scope_ids)
-    )
+    """Consolidate the caller's scopes.
+
+    The same for an administrator: the plan names memories, and the daily pass
+    already covers the whole instance.
+    """
+    scope_ids = sorted(principal.writable_scope_ids)
     with conn.transaction():
         job_id = jobs.create(
             conn,
@@ -277,6 +280,15 @@ def start_reextract_report(
     return {"job_id": job_id, "status": "queued"}
 
 
+def _own_job(principal: Principal, row: Any) -> bool:
+    """Whether the caller may read what a job produced.
+
+    A result can quote the memories or messages it worked on, and an error can
+    too. A job with no user is the instance's own maintenance.
+    """
+    return row["user_id"] is None or str(row["user_id"]) == principal.user_id
+
+
 @router.get("/v1/jobs")
 def list_jobs(
     status: str | None = None,
@@ -285,6 +297,7 @@ def list_jobs(
     principal: Principal = Depends(get_principal),
     conn: psycopg.Connection = Depends(get_conn),
 ) -> JobsOut:
+    """The caller's jobs. An administrator also sees that others' ran, not what they said."""
     rows = conn.execute(
         """SELECT j.*, u.handle AS user_handle FROM jobs j
              LEFT JOIN users u ON u.id = j.user_id
@@ -301,9 +314,9 @@ def list_jobs(
                 "kind": row["kind"],
                 "status": row["status"],
                 "user": row["user_handle"],
-                "error": row["error"],
+                "error": row["error"] if _own_job(principal, row) else None,
                 "error_code": row["error_code"],
-                "result": row["result"],
+                "result": row["result"] if _own_job(principal, row) else None,
                 "created_at": iso(row["created_at"]),
                 "finished_at": iso(row["finished_at"]),
             }
@@ -363,16 +376,17 @@ def get_job(
         raise HTTPException(404, "unknown job") from exc
     if str(row["user_id"]) != principal.user_id and not principal.is_admin:
         raise HTTPException(404, "unknown job")
+    own = _own_job(principal, row)
     return {
         "id": str(row["id"]),
         "kind": row["kind"],
         "status": row["status"],
-        "result": row["result"],
-        "error": row["error"],
+        "result": row["result"] if own else None,
+        "error": row["error"] if own else None,
         "error_code": row["error_code"],
         "created_at": iso(row["created_at"]),
         "finished_at": iso(row["finished_at"]),
-        "events": jobs.history(conn, job_id),
+        "events": jobs.history(conn, job_id) if own else [],
     }
 
 
@@ -405,26 +419,28 @@ def list_sessions(
 ) -> SessionsOut:
     """Conversations, with what each one produced.
 
-    Administrators see the instance; everyone else sees their own, because a
-    transcript is the rawest thing the system holds.
+    The caller's own, and those held in a scope they share. The administrator
+    role adds nothing: a transcript is the rawest thing the system holds.
     """
+    access = session_access(principal)
     total = conn.execute(
-        """SELECT COUNT(*) AS n FROM sessions
-            WHERE user_id = %s OR %s""",
-        (principal.user_id, principal.is_admin),
+        f"SELECT COUNT(*) AS n FROM sessions s WHERE {SESSION_READABLE}", access
     ).fetchone()
     rows = conn.execute(
-        """SELECT s.*, u.handle AS user_handle, e.name AS scope_name, e.slug AS scope_slug,
+        f"""SELECT s.*, u.handle AS user_handle, e.name AS scope_name, e.slug AS scope_slug,
                   (SELECT COUNT(*) FROM messages m WHERE m.session_id = s.id) AS messages,
                   (SELECT COUNT(DISTINCT ms.memory_id) FROM memory_sources ms
                      JOIN messages m2 ON m2.id = ms.message_id
-                    WHERE m2.session_id = s.id) AS extracted
+                     JOIN memories made ON made.id = ms.memory_id
+                    WHERE m2.session_id = s.id
+                      AND (s.user_id = %(user)s OR made.scope_id = ANY(%(scopes)s::uuid[]))
+                  ) AS extracted
              FROM sessions s
              JOIN users u ON u.id = s.user_id
              JOIN entities e ON e.id = s.scope_id
-            WHERE s.user_id = %s OR %s
-            ORDER BY s.started_at DESC LIMIT %s OFFSET %s""",
-        (principal.user_id, principal.is_admin, limit, offset),
+            WHERE {SESSION_READABLE}
+            ORDER BY s.started_at DESC LIMIT %(limit)s OFFSET %(offset)s""",
+        {**access, "limit": limit, "offset": offset},
     ).fetchall()
     return {
         "items": [
@@ -448,6 +464,16 @@ def list_sessions(
     }
 
 
+def _readable_session(conn: psycopg.Connection, principal: Principal, session_id: str) -> Any:
+    row = conn.execute(
+        f"SELECT s.* FROM sessions s WHERE s.id=%(session)s AND {SESSION_READABLE}",
+        {**session_access(principal), "session": session_id},
+    ).fetchone()
+    if row is None:
+        raise HTTPException(404, "unknown session")
+    return row
+
+
 @router.get("/v1/admin/sessions/{session_id}/messages")
 def list_session_messages(
     session_id: str,
@@ -456,9 +482,7 @@ def list_session_messages(
     principal: Principal = Depends(get_principal),
     conn: psycopg.Connection = Depends(get_conn),
 ) -> SessionMessagesOut:
-    session = conn.execute("SELECT * FROM sessions WHERE id=%s", (session_id,)).fetchone()
-    if session is None or (str(session["user_id"]) != principal.user_id and not principal.is_admin):
-        raise HTTPException(404, "unknown session")
+    session = _readable_session(conn, principal, session_id)
     total = conn.execute(
         "SELECT COUNT(*) AS n FROM messages WHERE session_id=%s", (session_id,)
     ).fetchone()
@@ -503,9 +527,7 @@ def list_session_memories(
     The rejections matter as much as the facts: they are the only place the
     reason a plausible-looking claim was dropped is visible.
     """
-    session = conn.execute("SELECT * FROM sessions WHERE id=%s", (session_id,)).fetchone()
-    if session is None or (str(session["user_id"]) != principal.user_id and not principal.is_admin):
-        raise HTTPException(404, "unknown session")
+    session = _readable_session(conn, principal, session_id)
     rows = conn.execute(
         """SELECT DISTINCT m.*, sc.name AS scope_name FROM memories m
              JOIN entities sc ON sc.id = m.scope_id
@@ -530,12 +552,18 @@ def list_session_memories(
             )
         ]
         memories.append(item)
-    extraction_jobs = conn.execute(
-        """SELECT id,status,result,error,created_at FROM jobs
-            WHERE kind='extraction' AND input->>'session_id' = %s
-            ORDER BY created_at""",
-        (session_id,),
-    ).fetchall()
+    # What was refused can include what the speaker meant only for themselves,
+    # so a colleague reading the conversation does not see it.
+    extraction_jobs = (
+        conn.execute(
+            """SELECT id,status,result,error,created_at FROM jobs
+                WHERE kind='extraction' AND input->>'session_id' = %s
+                ORDER BY created_at""",
+            (session_id,),
+        ).fetchall()
+        if str(session["user_id"]) == principal.user_id
+        else []
+    )
     return {
         "items": memories,
         **{
@@ -559,8 +587,9 @@ def list_judge_runs(
     principal: Principal = Depends(get_principal),
     conn: psycopg.Connection = Depends(get_conn),
 ) -> JudgeRunsOut:
+    """The caller's model calls. An administrator also sees what others' cost."""
     rows = conn.execute(
-        """SELECT j.id,j.kind,j.model,j.prompt_version,j.error,j.input_tokens,j.output_tokens,
+        """SELECT j.id,j.user_id,j.kind,j.model,j.prompt_version,j.error,j.input_tokens,j.output_tokens,
                   j.cost_usd,j.latency_ms,j.created_at,u.handle AS user_handle
              FROM judge_runs j LEFT JOIN users u ON u.id = j.user_id
             WHERE j.user_id = %s OR %s
@@ -574,7 +603,9 @@ def list_judge_runs(
                 "kind": row["kind"],
                 "model": row["model"],
                 "prompt_version": row["prompt_version"],
-                "error": row["error"],
+                "error": row["error"]
+                if row["error"] is None or _own_job(principal, row)
+                else "failed; details are visible to its owner",
                 "input_tokens": row["input_tokens"],
                 "output_tokens": row["output_tokens"],
                 "cost_usd": float(row["cost_usd"]) if row["cost_usd"] is not None else None,
@@ -594,9 +625,8 @@ def get_judge_run(
     conn: psycopg.Connection = Depends(get_conn),
 ) -> JudgeRunOut:
     row = conn.execute("SELECT * FROM judge_runs WHERE id=%s", (run_id,)).fetchone()
-    if row is None:
-        raise HTTPException(404, "unknown judge run")
-    if str(row["user_id"]) != principal.user_id and not principal.is_admin:
+    # Input and output quote the conversation, so this is the owner's alone.
+    if row is None or str(row["user_id"]) != principal.user_id:
         raise HTTPException(404, "unknown judge run")
     return {
         "id": int(row["id"]),
@@ -782,7 +812,13 @@ def stats_review(
     conn: psycopg.Connection = Depends(get_conn),
 ) -> ReviewStatsOut:
     """Also drives the nav badge, so it stays cheap enough to poll."""
-    return stats.review(conn, scope_ids=principal.scopes(), user_id=principal.user_id, days=days)
+    return stats.review(
+        conn,
+        scope_ids=principal.scopes(),
+        user_id=principal.user_id,
+        workspace_id=principal.workspace_id,
+        days=days,
+    )
 
 
 @router.get("/v1/admin/stats/entities")

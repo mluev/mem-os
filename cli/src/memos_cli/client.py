@@ -62,6 +62,14 @@ class Client:
     def close(self):
         self.http.close()
 
+    def select_workspace(self, workspace):
+        """Narrow every following request to one workspace, or to none."""
+        self.http.headers.pop("X-Memkit-Workspace", None)
+        if workspace:
+            if not workspace.isascii() or not workspace.isprintable():
+                raise ClientError("A workspace is named by its slug, as in memos whoami.")
+            self.http.headers["X-Memkit-Workspace"] = workspace
+
     def request(self, method, path, body=None, params=None, *, timeout=None, output=None):
         if not isinstance(path, str) or not path.startswith("/") or path.startswith("//"):
             raise ClientError("API paths must be relative to the configured server.")
@@ -129,7 +137,7 @@ class Client:
                             message = message.replace(value, "[REDACTED]")
                     message = scrub(message)
                     if status == 401:
-                        message += "; run memos setup to renew your login"
+                        message += "; run memos login"
                     raise ClientError(message, code=code, exit_code=exit_code, status=status)
                 if output:
                     import os

@@ -5,7 +5,8 @@ old pair took everything in the database, because everything in it belonged to
 the same person. Now a row belongs to a *scope*, and a user's relationship to a
 row is one of three things:
 
-* it lives in their private scope -- theirs alone, exported and erased;
+* it lives in their personal workspace, meaning their private scope or a
+  project of their own -- theirs alone, exported and erased;
 * they wrote it into a shared scope -- their words, but the team's record;
 * it lives in a shared scope and someone else wrote it -- not theirs at all.
 
@@ -39,11 +40,21 @@ EXPORT_FORMAT = "memkit-user-export-v2"
 # Never leave the database. Password and key hashes are still credentials: an
 # offline attack on the export is an attack on the account.
 USER_PUBLIC_COLUMNS = "id,handle,display_name,email,role,created_at,disabled_at"
-API_KEY_PUBLIC_COLUMNS = "id,user_id,name,key_prefix,created_at,last_used_at,revoked_at"
+API_KEY_PUBLIC_COLUMNS = "id,user_id,name,key_prefix,created_at,last_used_at,revoked_at,idle_days"
 
 
 class ErasureCleanupPending(RuntimeError):
     """Authoritative deletion committed; derived cleanup must be retried."""
+
+
+def _personal_scopes(conn: psycopg.Connection, private_scope_id: str) -> list[str]:
+    """Every scope in the personal workspace: the private one and its projects."""
+    return [
+        str(row["id"])
+        for row in conn.execute(
+            "SELECT id FROM entities WHERE workspace_id=%s ORDER BY id", (private_scope_id,)
+        )
+    ]
 
 
 def export_user(
@@ -69,7 +80,9 @@ def export_user(
             conn.isolation_level = previous
 
 
-def _rows(conn: psycopg.Connection, query: str, params: tuple[Any, ...]) -> list[dict[str, Any]]:
+def _rows(
+    conn: psycopg.Connection, query: str, params: tuple[Any, ...] | dict[str, Any]
+) -> list[dict[str, Any]]:
     return [dict(row) for row in conn.execute(query, params).fetchall()]
 
 
@@ -105,9 +118,10 @@ def _export_user(
     * their `users` row without `password_hash`;
     * `api_keys` metadata -- id, name, prefix, and the three timestamps, never
       `key_hash`;
-    * their own entity (their private scope) and every membership they hold;
+    * their own entity (their private scope), the projects in their personal
+      workspace, and every membership they hold;
     * their sessions and every message they sent;
-    * memories in their private scope, **plus** memories they authored in any
+    * memories in their personal workspace, **plus** memories they authored in any
       other scope, and the revisions, source links and evidence spans of those;
     * `needs_attention` rows addressed to them;
     * their retrieval runs, the labels on those runs, and the per-memory
@@ -145,7 +159,11 @@ def _export_user(
             f"SELECT {API_KEY_PUBLIC_COLUMNS} FROM api_keys WHERE user_id=%s ORDER BY created_at",
             (user_id,),
         )
-        entity = _rows(conn, "SELECT * FROM entities WHERE user_id=%s", (user_id,))
+        entity = _rows(
+            conn,
+            "SELECT * FROM entities WHERE workspace_id=%s ORDER BY (id = workspace_id) DESC,name",
+            (private_scope_id,),
+        )
         memberships = _rows(
             conn,
             "SELECT * FROM memberships WHERE user_id=%s ORDER BY entity_id",
@@ -160,11 +178,11 @@ def _export_user(
         memories = _rows(
             conn,
             """SELECT * FROM memories
-                WHERE scope_id = %s
+                WHERE scope_id = ANY(%s::uuid[])
                    OR (author_id = %s
                        AND (%s::uuid[] IS NULL OR scope_id = ANY(%s::uuid[])))
                 ORDER BY created_at,id""",
-            (private_scope_id, user_id, scope_filter, scope_filter),
+            (_personal_scopes(conn, private_scope_id), user_id, scope_filter, scope_filter),
         )
         memory_ids = [str(row["id"]) for row in memories]
         revisions = _rows(
@@ -303,9 +321,29 @@ def _authored_elsewhere(
         conn,
         """SELECT m.scope_id,e.slug,count(*) AS memories
              FROM memories m JOIN entities e ON e.id = m.scope_id
-            WHERE m.author_id = %s AND m.scope_id <> %s AND m.source_role <> 'inference'
+            WHERE m.author_id = %s AND e.workspace_id <> %s AND m.source_role <> 'inference'
             GROUP BY m.scope_id,e.slug ORDER BY e.slug""",
         (user_id, private_scope_id),
+    )
+
+
+def _sole_ownerships(conn: psycopg.Connection, *, user_id: str) -> list[dict[str, Any]]:
+    """Organizations only this user owns, and whether anyone else is in them."""
+    return _rows(
+        conn,
+        """SELECT e.id,e.slug,
+                  (SELECT count(*) FROM memberships o
+                    WHERE o.entity_id=e.id AND o.user_id<>%(user)s) AS others,
+                  EXISTS (SELECT 1 FROM memories m JOIN entities s ON s.id=m.scope_id
+                           WHERE s.workspace_id=e.id AND NOT (
+                               m.author_id=%(user)s AND m.source_role='inference')) AS has_memories
+             FROM entities e JOIN memberships mine ON mine.entity_id=e.id
+                  AND mine.user_id=%(user)s AND mine.role='owner'
+            WHERE e.kind='team' AND NOT EXISTS (
+                SELECT 1 FROM memberships o
+                 WHERE o.entity_id=e.id AND o.user_id<>%(user)s AND o.role='owner')
+            ORDER BY e.slug""",
+        {"user": user_id},
     )
 
 
@@ -322,10 +360,11 @@ def _erase_database(
     with transaction(conn):
         if guard is not None:
             guard()
+        scopes = _personal_scopes(conn, private_scope_id)
         memory_ids = [
             str(row["id"])
             for row in conn.execute(
-                "SELECT id FROM memories WHERE scope_id=%s", (private_scope_id,)
+                "SELECT id FROM memories WHERE scope_id = ANY(%s::uuid[])", (scopes,)
             )
         ]
         message_ids = [
@@ -337,8 +376,9 @@ def _erase_database(
             str(row["id"])
             for row in conn.execute(
                 """SELECT id FROM memories
-                    WHERE author_id=%s AND scope_id<>%s AND source_role='inference'""",
-                (user_id, private_scope_id),
+                    WHERE author_id=%s AND NOT (scope_id = ANY(%s::uuid[]))
+                      AND source_role='inference'""",
+                (user_id, scopes),
             )
         ]
         # Shared memories citing this user's messages lose those citations, so
@@ -348,26 +388,27 @@ def _erase_database(
             for row in conn.execute(
                 """SELECT DISTINCT e.memory_id FROM memory_evidence e
                      JOIN memories m ON m.id = e.memory_id
-                    WHERE e.message_id = ANY(%s::bigint[]) AND m.scope_id <> %s""",
-                (message_ids, private_scope_id),
+                    WHERE e.message_id = ANY(%s::bigint[])
+                      AND NOT (m.scope_id = ANY(%s::uuid[]))""",
+                (message_ids, scopes),
             )
         ]
 
         # Shared records survive. Their current references must still become
         # a new revision and index event; old revisions retain team history.
         surviving = conn.execute(
-            """SELECT id FROM memories WHERE scope_id<>%s AND NOT (id = ANY(%s::uuid[])) AND (
-                   subject_id=%s OR
-                   superseded_by IN (SELECT id FROM memories WHERE scope_id=%s) OR
+            """SELECT id FROM memories
+                WHERE NOT (scope_id = ANY(%s::uuid[])) AND NOT (id = ANY(%s::uuid[])) AND (
+                   subject_id = ANY(%s::uuid[]) OR
+                   superseded_by = ANY(%s::uuid[]) OR
                    judge_run_id IN (SELECT id FROM judge_runs WHERE user_id=%s))""",
-            (private_scope_id, inferred, private_scope_id, private_scope_id, user_id),
+            (scopes, inferred, scopes, memory_ids, user_id),
         ).fetchall()
         # Self-reference: a surviving memory may point at one being deleted.
         conn.execute(
             """UPDATE memories SET superseded_by=NULL
-                WHERE superseded_by IN (SELECT id FROM memories WHERE scope_id=%s)
-                   OR superseded_by = ANY(%s::uuid[])""",
-            (private_scope_id, inferred),
+                WHERE superseded_by = ANY(%s::uuid[]) OR superseded_by = ANY(%s::uuid[])""",
+            (memory_ids, inferred),
         )
         conn.execute(
             """UPDATE memories SET judge_run_id=NULL
@@ -375,7 +416,9 @@ def _erase_database(
             (user_id,),
         )
         conn.execute("UPDATE memories SET reviewed_by=NULL WHERE reviewed_by=%s", (user_id,))
-        conn.execute("UPDATE memories SET subject_id=NULL WHERE subject_id=%s", (private_scope_id,))
+        conn.execute(
+            "UPDATE memories SET subject_id=NULL WHERE subject_id = ANY(%s::uuid[])", (scopes,)
+        )
         for saved in surviving:
             current = conn.execute("SELECT * FROM memories WHERE id=%s", (saved["id"],)).fetchone()
             store.update_memory(
@@ -394,7 +437,7 @@ def _erase_database(
         conn.execute("UPDATE needs_attention SET resolved_by=NULL WHERE resolved_by=%s", (user_id,))
         conn.execute("UPDATE entities SET created_by=NULL WHERE created_by=%s", (user_id,))
 
-        conn.execute("DELETE FROM memories WHERE scope_id=%s", (private_scope_id,))
+        conn.execute("DELETE FROM memories WHERE scope_id = ANY(%s::uuid[])", (scopes,))
         conn.execute("DELETE FROM memories WHERE id = ANY(%s::uuid[])", (inferred,))
         dropped_evidence = conn.execute(
             "DELETE FROM memory_evidence WHERE message_id = ANY(%s::bigint[])", (message_ids,)
@@ -419,6 +462,7 @@ def _erase_database(
         conn.execute("DELETE FROM retrieval_runs WHERE user_id=%s", (user_id,))
         conn.execute("DELETE FROM api_keys WHERE user_id=%s", (user_id,))
         conn.execute("DELETE FROM auth_sessions WHERE user_id=%s", (user_id,))
+        conn.execute("DELETE FROM device_logins WHERE approved_by=%s", (user_id,))
         # Undelivered index work for rows that no longer exist would otherwise
         # be retried until it exhausts its attempts.
         conn.execute(
@@ -429,13 +473,26 @@ def _erase_database(
             "DELETE FROM index_outbox WHERE collection=%s AND entity_id = ANY(%s)",
             (vectors.RAW, message_ids),
         )
-        conn.execute("DELETE FROM entities WHERE user_id=%s", (user_id,))
+        # An organization nobody else is in, holding nothing, goes with its
+        # owner. One that still holds somebody's record stays. Locked first, so
+        # nobody accepts an invitation into one while it is being deleted.
+        conn.execute(
+            """SELECT e.id FROM entities e JOIN memberships m ON m.entity_id=e.id
+                WHERE m.user_id=%s AND e.kind='team' ORDER BY e.id FOR UPDATE OF e""",
+            (user_id,),
+        )
+        for owned in _sole_ownerships(conn, user_id=user_id):
+            if not owned["others"] and not owned["has_memories"]:
+                conn.execute("DELETE FROM entities WHERE workspace_id=%s", (owned["id"],))
+        conn.execute("DELETE FROM entities WHERE workspace_id=%s", (private_scope_id,))
         conn.execute("DELETE FROM users WHERE id=%s", (user_id,))
         checkpoint = {
             "accepted": True,
             "database_erased": True,
             "user_id": user_id,
             "private_scope_id": private_scope_id,
+            # The rows naming these are gone by the time the index is cleaned.
+            "personal_scope_ids": scopes,
             "export_paths": export_paths,
             "counts": {
                 "memories": len(memory_ids),
@@ -679,6 +736,12 @@ def erase_user(
                 raise ValueError(
                     f"refusing erasure: shared authored memories [{where}]; reassign or delete them first"
                 )
+            stranded = [o for o in _sole_ownerships(conn, user_id=user_id) if o["others"]]
+            if stranded:
+                where = ", ".join(str(row["slug"]) for row in stranded)
+                raise ValueError(
+                    f"refusing erasure: only owner of [{where}]; make another member an owner first"
+                )
             try:
                 paths = _managed_exports(export_dir, user_id)
                 existing_backups = conn.execute(
@@ -744,7 +807,9 @@ def erase_user(
                 if guard is not None:
                     guard()
                 vectors.erase_user_indices(
-                    client, user_id=user_id, private_scope_id=private_scope_id
+                    client,
+                    user_id=user_id,
+                    scope_ids=checkpoint.get("personal_scope_ids") or [private_scope_id],
                 )
                 root = export_dir.expanduser().resolve()
                 for raw_path in checkpoint["export_paths"]:

@@ -30,6 +30,7 @@ class EntityView:
         name (str):
         slug (str):
         visibility (EntityViewVisibility):
+        workspace_id (str):
         writable (bool):
         members (list[EntityMemberView] | Unset):
     """
@@ -43,6 +44,7 @@ class EntityView:
     name: str
     slug: str
     visibility: EntityViewVisibility
+    workspace_id: str
     writable: bool
     members: list[EntityMemberView] | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
@@ -68,6 +70,8 @@ class EntityView:
 
         visibility = self.visibility.value
 
+        workspace_id = self.workspace_id
+
         writable = self.writable
 
         members: list[dict[str, Any]] | Unset = UNSET
@@ -90,6 +94,7 @@ class EntityView:
                 "name": name,
                 "slug": slug,
                 "visibility": visibility,
+                "workspace_id": workspace_id,
                 "writable": writable,
             }
         )
@@ -131,6 +136,8 @@ class EntityView:
 
         visibility = EntityViewVisibility(d.pop("visibility"))
 
+        workspace_id = d.pop("workspace_id")
+
         writable = d.pop("writable")
 
         _members = d.pop("members", UNSET)
@@ -152,6 +159,7 @@ class EntityView:
             name=name,
             slug=slug,
             visibility=visibility,
+            workspace_id=workspace_id,
             writable=writable,
             members=members,
         )

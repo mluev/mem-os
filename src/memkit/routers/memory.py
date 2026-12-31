@@ -31,6 +31,7 @@ from .. import (
     retrieval,
     rewrite,
     security,
+    stats,
     store,
     telemetry,
     vectors,
@@ -41,6 +42,7 @@ from .. import (
 from ..config import Settings, get_settings
 from ..db import iso, utcnow
 from ..http import (
+    SESSION_READABLE,
     _drain,
     _memory_id,
     _memory_summary,
@@ -48,8 +50,9 @@ from ..http import (
     get_conn,
     get_principal,
     judge_configured,
+    session_access,
 )
-from ..principal import Principal, ScopeForbidden, UnknownScope
+from ..principal import AmbiguousScope, Principal, ScopeForbidden, UnknownScope
 from ..provenance import ASSISTANT
 from ..schemas import (
     AttentionResolveIn,
@@ -60,6 +63,7 @@ from ..schemas import (
     ForgetIn,
     ForgetOut,
     MemoryCreatedOut,
+    MemoryFacetsOut,
     MemoryHistoryOut,
     MemoryIn,
     MemoryOut,
@@ -75,6 +79,9 @@ from ..schemas import (
     ReviewQueueOut,
     SearchIn,
 )
+
+# More than this and a filter is a search, which there already is.
+_MAX_FACET = 200
 
 _SORTABLE = {
     "updated_at": "m.updated_at",
@@ -232,6 +239,17 @@ def patch_memory(
     }
 
 
+def _not_writable(conn: psycopg.Connection, principal: Principal, memory_id: str) -> HTTPException:
+    """Read-only if the caller can see the memory, unknown if they cannot."""
+    seen = conn.execute(
+        "SELECT 1 FROM memories WHERE id=%s AND scope_id = ANY(%s)",
+        (memory_id, principal.scopes()),
+    ).fetchone()
+    if seen is None:
+        return HTTPException(404, "unknown memory")
+    return HTTPException(403, "memory is read-only for this user")
+
+
 @router.delete("/v1/memories/{memory_id}")
 def delete_memory(
     request: Request,
@@ -256,7 +274,7 @@ def delete_memory(
                 expected_revision=expected_revision,
             )
     except KeyError as exc:
-        raise HTTPException(404, "unknown memory") from exc
+        raise _not_writable(conn, principal, memory_id) from exc
     except RuntimeError as exc:
         raise HTTPException(409, str(exc)) from exc
     _drain(request)
@@ -282,7 +300,7 @@ def restore_memory(
                 expected_revision=expected_revision,
             )
     except KeyError as exc:
-        raise HTTPException(404, "unknown memory") from exc
+        raise _not_writable(conn, principal, memory_id) from exc
     except RuntimeError as exc:
         raise HTTPException(409, str(exc)) from exc
     _drain(request)
@@ -311,7 +329,7 @@ def review_memory(
                 expected_revision=body.expected_revision,
             )
     except KeyError as exc:
-        raise HTTPException(404, "unknown memory") from exc
+        raise _not_writable(conn, principal, memory_id) from exc
     except RuntimeError as exc:
         raise HTTPException(409, str(exc)) from exc
     _drain(request)
@@ -393,7 +411,7 @@ def list_memories(
         params,
     ).fetchone()
     rows = conn.execute(
-        f"""SELECT m.*, sc.name AS scope_name, sc.slug AS scope_slug,
+        f"""SELECT m.*, sc.name AS scope_name, sc.slug AS scope_slug, sc.workspace_id,
                    sub.name AS subject_name, sub.slug AS subject_slug,
                    u.handle AS author_handle
               FROM memories m
@@ -410,6 +428,7 @@ def list_memories(
         item = _memory_summary(row)
         item.update(
             {
+                "workspace_id": str(row["workspace_id"]),
                 "scope_slug": row["scope_slug"],
                 "subject": row["subject_name"],
                 "subject_slug": row["subject_slug"],
@@ -429,6 +448,34 @@ def list_memories(
         "total": int(total_row["n"]) if total_row else 0,
         "limit": limit,
         "offset": offset,
+    }
+
+
+@router.get("/v1/memories/facets")
+def memory_facets(
+    principal: Principal = Depends(get_principal),
+    conn: psycopg.Connection = Depends(get_conn),
+) -> MemoryFacetsOut:
+    """The kinds and tags in use here, the most used first, for filling filters.
+
+    Both are free text, so nothing but the memories themselves can list them.
+    """
+    scopes = principal.scopes()
+
+    def counted(source: str) -> list[dict[str, Any]]:
+        return [
+            {"value": row["value"], "count": int(row["n"])}
+            for row in conn.execute(
+                f"""SELECT value, count(*) AS n FROM {source}
+                     WHERE m.scope_id = ANY(%s) AND m.status='active'
+                     GROUP BY value ORDER BY n DESC, value LIMIT %s""",
+                (scopes, _MAX_FACET),
+            )
+        ]
+
+    return {
+        "kinds": counted("(SELECT scope_id, status, kind AS value FROM memories) m"),
+        "tags": counted("memories m, jsonb_array_elements_text(m.tags) AS value"),
     }
 
 
@@ -476,11 +523,11 @@ def get_memory(
             "sessions": [
                 str(item["session_id"])
                 for item in conn.execute(
-                    """SELECT DISTINCT ms.session_id FROM memory_sources s
-                         JOIN messages ms ON ms.id = s.message_id
-                         JOIN sessions session ON session.id=ms.session_id
-                        WHERE s.memory_id=%s AND session.scope_id=ANY(%s)""",
-                    (memory_id, principal.scopes()),
+                    f"""SELECT DISTINCT cited.session_id FROM memory_sources src
+                         JOIN messages cited ON cited.id = src.message_id
+                         JOIN sessions s ON s.id = cited.session_id
+                        WHERE src.memory_id=%(memory)s AND {SESSION_READABLE}""",
+                    {**session_access(principal), "memory": memory_id},
                 )
             ],
         }
@@ -635,7 +682,9 @@ def search_memories(
         subject_clause = {"field": "subject_id", "op": "eq", "value": subject_id}
         expression = {"all": [expression, subject_clause]} if expression else subject_clause
     try:
-        policy = retrieval.load_policy(conn, body.policy_id or settings.default_policy)
+        policy = retrieval.load_policy(
+            conn, body.policy_id or settings.default_policy, scope_ids=principal.scopes()
+        )
         # Raw assistant passages follow the same trust as assistant memories.
         raw_roles = (
             store.WITH_ASSISTANT
@@ -652,7 +701,11 @@ def search_memories(
     if body.rewrite_query and not assemble:
         rewrite_started = time.perf_counter()
         rewrites, _ = rewrite.rewrites(
-            conn, body.query, settings=settings, user_id=principal.user_id
+            conn,
+            body.query,
+            settings=settings,
+            user_id=principal.user_id,
+            scope_id=principal.default_scope_id,
         )
         rewrite_ms = (time.perf_counter() - rewrite_started) * 1000
 
@@ -867,6 +920,7 @@ def forget_memories(
                 location=settings.vertex_location,
                 max_output_tokens=512,
                 user_id=principal.user_id,
+                scope_id=scopes[0] if len(scopes) == 1 else principal.default_scope_id,
             )
             if answer.raw is not None:
                 keep = set()
@@ -1049,19 +1103,23 @@ def review_queue(
             )
     if kind in (None, "unresolved_mention", "conflict"):
         rows = conn.execute(
-            """SELECT n.*, m.text AS memory_text FROM needs_attention n
+            f"""SELECT n.*, m.text AS memory_text FROM needs_attention n
                  LEFT JOIN memories m ON m.id = n.ref_memory_id
-                   AND m.scope_id = ANY(%s)
-                WHERE n.user_id=%s AND n.status='open'
-                  AND n.kind = ANY(%s)
-                ORDER BY n.created_at DESC LIMIT %s OFFSET %s""",
-            (
-                principal.scopes(),
-                principal.user_id,
-                ["unresolved_mention", "conflict"] if kind is None else [kind],
-                limit,
-                offset,
-            ),
+                   AND m.scope_id = ANY(%(readable)s::uuid[])
+                WHERE n.user_id=%(user)s AND n.status='open'
+                  AND n.kind = ANY(%(kinds)s) AND {stats.ATTENTION_IN_WORKSPACE}
+                ORDER BY n.created_at DESC LIMIT %(limit)s OFFSET %(offset)s""",
+            {
+                # An unplaced name waits in the private scope, and is still
+                # shown to its owner when the organization it was said in is
+                # selected.
+                "readable": [*principal.scopes(), principal.own_entity_id],
+                "user": principal.user_id,
+                "kinds": ["unresolved_mention", "conflict"] if kind is None else [kind],
+                "workspace": principal.workspace_id,
+                "limit": limit,
+                "offset": offset,
+            },
         ).fetchall()
         for row in rows:
             payload = dict(row["payload"] or {})
@@ -1085,7 +1143,7 @@ def review_queue(
         rows = conn.execute(
             """SELECT j.* FROM jobs j
                 WHERE j.status='failed' AND j.created_at > now() - interval '7 days'
-                  AND (j.user_id = %s OR %s)
+                  AND (j.user_id = %s OR (j.user_id IS NULL AND %s))
                   AND NOT EXISTS (
                       SELECT 1 FROM needs_attention n
                        WHERE n.ref_job_id = j.id AND n.status='resolved'
@@ -1162,7 +1220,7 @@ def _dismiss_computed(
         job = conn.execute(
             """SELECT id FROM jobs
                 WHERE id=%s AND status='failed'
-                  AND (user_id = %s OR %s)""",
+                  AND (user_id = %s OR (user_id IS NULL AND %s))""",
             (job_id, principal.user_id, principal.is_admin),
         ).fetchone()
         if job is None:
@@ -1215,21 +1273,32 @@ def resolve_attention(
         if body.action == "link_entity":
             if not body.entity:
                 raise HTTPException(422, "link_entity requires an entity")
-            principal_module.resolve_subject(conn, principal, body.entity)
-            target = entities.by_slug(conn, body.entity)
+            target_id = principal_module.resolve_subject(conn, principal, body.entity)
+            target = entities.by_id(conn, target_id) if target_id else None
             if target is None:
                 raise HTTPException(404, "unknown entity")
-            name = str((row["payload"] or {}).get("name") or "")
+            payload = dict(row["payload"] or {})
+            name = str(payload.get("name") or "")
+            # Where the name was said, if that was an organization the caller
+            # can still write to. Anything else keeps the fact private.
+            # The item is the caller's own whichever workspace is selected, so
+            # what they may write to is read afresh rather than narrowed.
+            writable = entities.writable_by(conn, principal.user_id)
+            said_in = principal.workspace(str(payload.get("workspace_id") or ""))
+            shared_id = (
+                said_in.id
+                if said_in is not None and said_in.is_organization and said_in.id in writable
+                else None
+            )
             if row["ref_memory_id"] is not None:
                 memory = conn.execute(
                     "SELECT * FROM memories WHERE id=%s", (str(row["ref_memory_id"]),)
                 ).fetchone()
                 if memory is not None:
-                    team = entities.team(conn)
                     store.update_memory(
                         conn,
                         memory_id=str(memory["id"]),
-                        scopes=sorted(principal.writable_scope_ids),
+                        scopes=sorted(writable),
                         expected_revision=int(memory["revision"]),
                         text=str(memory["text"]),
                         kind=str(memory["kind"]),
@@ -1239,14 +1308,22 @@ def resolve_attention(
                         confidence=float(memory["confidence"]),
                         valid_until=memory["valid_until"],
                         subject_id=str(target["id"]),
-                        # A fact about a person belongs where the team can see
-                        # it, which is what routing would have done had the
-                        # name resolved at extraction time.
-                        scope_id=str(team["id"]) if team and target["kind"] == "user" else None,
+                        # What routing would have done had the name resolved
+                        # when it was said: a colleague's fact is shared with
+                        # the organization it was said in, and nowhere else.
+                        scope_id=shared_id
+                        if target["kind"] == "user" and str(target["id"]) != principal.own_entity_id
+                        else None,
                     )
-            if name and (principal.may_write(str(target["id"])) or principal.is_admin):
-                entities.add_aliases(conn, entity_id=str(target["id"]), aliases=[name])
-                resolution["alias_taught"] = name
+            if name:
+                # A colleague is named within the organization, not on their own
+                # record, which is theirs to edit.
+                naming_in = shared_id if target["kind"] == "user" else None
+                may_name = naming_in is not None or str(target["id"]) in writable
+                if may_name and entities.add_aliases(
+                    conn, entity_id=str(target["id"]), aliases=[name], workspace_id=naming_in
+                ):
+                    resolution["alias_taught"] = name
             resolution["entity_id"] = str(target["id"])
         conn.execute(
             """UPDATE needs_attention
@@ -1271,12 +1348,17 @@ def render_profile(
         # An unknown or inaccessible workspace is not an error here: a hook
         # sends whatever repository it is in, and a session that happens not to
         # map to an entity should still get the rest of the profile.
-        with suppress(ScopeForbidden, UnknownScope):
+        with suppress(AmbiguousScope, ScopeForbidden, UnknownScope):
             project_scope_id = principal_module.resolve_scope(conn, principal, body.workspace)
+    # A project brings its own organization's rules, not another one's.
+    team_scope_id = principal.team_entity_id
+    if project_scope_id is not None:
+        root = entities.workspace_of(conn, project_scope_id)
+        team_scope_id = str(root["id"]) if root is not None and root["kind"] == "team" else None
     rendered = profiles.render(
         conn,
         own_scope_id=principal.own_entity_id,
-        team_scope_id=principal.team_entity_id,
+        team_scope_id=team_scope_id,
         allowed_scope_ids=principal.scopes(),
         project_scope_id=project_scope_id,
         dynamic_days=body.dynamic_days,

@@ -35,11 +35,12 @@ def queued_system(database_url, clean_database, monkeypatch, tmp_path):
         pool.close_all()
 
 
-@pytest.mark.parametrize("revocation", ["membership", "disabled", "admin_role"])
+@pytest.mark.parametrize("revocation", ["membership", "disabled", "administrator"])
 def test_consolidation_rechecks_permissions_before_work(queued_system, revocation):
     conn, team, app, _ = queued_system
-    actor = team.alice_id if revocation == "admin_role" else team.bob_id
-    scope = team.scope_of("bob") if revocation == "admin_role" else team.project_id
+    # An administrator runs the instance; Bob's private scope was never theirs.
+    actor = team.alice_id if revocation == "administrator" else team.bob_id
+    scope = team.scope_of("bob") if revocation == "administrator" else team.project_id
     memory_id = store.add_memory(
         conn,
         scope_id=scope,
@@ -55,11 +56,9 @@ def test_consolidation_rechecks_permissions_before_work(queued_system, revocatio
         input_data={"scope_ids": [scope], "dry_run": False, "merge": False},
     )
     if revocation == "membership":
-        entities.remove_member(conn, entity_id=scope, user_id=actor)
+        entities.leave_organization(conn, organization_id=team.team_id, user_id=actor)
     elif revocation == "disabled":
         conn.execute("UPDATE users SET disabled_at=now() WHERE id=%s", (actor,))
-    else:
-        conn.execute("UPDATE users SET role='member' WHERE id=%s", (actor,))
     job_runner.run(app, job_id)
     assert jobs.get(conn, job_id)["status"] == "failed"
     assert (
@@ -91,7 +90,7 @@ def test_export_intersects_queued_scopes_with_current_access(queued_system):
             "authored_scopes": [own_scope, team.project_id],
         },
     )
-    entities.remove_member(conn, entity_id=team.project_id, user_id=team.bob_id)
+    entities.leave_organization(conn, organization_id=team.team_id, user_id=team.bob_id)
     job_runner.run(app, job_id)
     job = jobs.get(conn, job_id)
     assert job["status"] == "complete"
@@ -139,7 +138,7 @@ def test_consolidation_rechecks_each_merge_boundary(queued_system, revocation):
     original = consolidate._apply_merges
 
     def revoke():
-        entities.remove_member(conn, entity_id=team.project_id, user_id=team.bob_id)
+        entities.leave_organization(conn, organization_id=team.team_id, user_id=team.bob_id)
 
     def merge_boundary(*args, **kwargs):
         if revocation == "before_provider":

@@ -15,11 +15,15 @@ def _get_kwargs(
     days: int | Unset = 30,
     group_by: str | Unset = "kind",
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> dict[str, Any]:
     headers: dict[str, Any] = {}
     if not isinstance(x_requested_with, Unset):
         headers["x-requested-with"] = x_requested_with
+
+    if not isinstance(x_memkit_workspace, Unset):
+        headers["x-memkit-workspace"] = x_memkit_workspace
 
     cookies = {}
     if memkit_session is not UNSET:
@@ -80,6 +84,7 @@ def sync_detailed(
     days: int | Unset = 30,
     group_by: str | Unset = "kind",
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> Response[HTTPValidationError | MemoryStatsOut]:
     """Stats Memories
@@ -88,6 +93,7 @@ def sync_detailed(
         days (int | Unset):  Default: 30.
         group_by (str | Unset):  Default: 'kind'.
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
 
     Raises:
@@ -102,6 +108,7 @@ def sync_detailed(
         days=days,
         group_by=group_by,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     )
 
@@ -118,6 +125,7 @@ def sync(
     days: int | Unset = 30,
     group_by: str | Unset = "kind",
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> HTTPValidationError | MemoryStatsOut | None:
     """Stats Memories
@@ -126,6 +134,7 @@ def sync(
         days (int | Unset):  Default: 30.
         group_by (str | Unset):  Default: 'kind'.
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
 
     Raises:
@@ -141,6 +150,7 @@ def sync(
         days=days,
         group_by=group_by,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     ).parsed
 
@@ -151,6 +161,7 @@ async def asyncio_detailed(
     days: int | Unset = 30,
     group_by: str | Unset = "kind",
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> Response[HTTPValidationError | MemoryStatsOut]:
     """Stats Memories
@@ -159,6 +170,7 @@ async def asyncio_detailed(
         days (int | Unset):  Default: 30.
         group_by (str | Unset):  Default: 'kind'.
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
 
     Raises:
@@ -173,6 +185,7 @@ async def asyncio_detailed(
         days=days,
         group_by=group_by,
         x_requested_with=x_requested_with,
+        x_memkit_workspace=x_memkit_workspace,
         memkit_session=memkit_session,
     )
 
@@ -187,6 +200,7 @@ async def asyncio(
     days: int | Unset = 30,
     group_by: str | Unset = "kind",
     x_requested_with: None | str | Unset = UNSET,
+    x_memkit_workspace: None | str | Unset = UNSET,
     memkit_session: None | str | Unset = UNSET,
 ) -> HTTPValidationError | MemoryStatsOut | None:
     """Stats Memories
@@ -195,6 +209,7 @@ async def asyncio(
         days (int | Unset):  Default: 30.
         group_by (str | Unset):  Default: 'kind'.
         x_requested_with (None | str | Unset):
+        x_memkit_workspace (None | str | Unset):
         memkit_session (None | str | Unset):
 
     Raises:
@@ -211,6 +226,7 @@ async def asyncio(
             days=days,
             group_by=group_by,
             x_requested_with=x_requested_with,
+            x_memkit_workspace=x_memkit_workspace,
             memkit_session=memkit_session,
         )
     ).parsed

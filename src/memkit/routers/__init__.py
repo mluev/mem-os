@@ -2,9 +2,9 @@
 
 from fastapi import FastAPI
 
-from . import evidence, identity, memory, operations
+from . import devices, evidence, identity, memory, operations, organizations
 
 
 def mount_domain_routers(app: FastAPI) -> None:
-    for module in (identity, evidence, memory, operations):
+    for module in (identity, devices, organizations, evidence, memory, operations):
         app.include_router(module.router)

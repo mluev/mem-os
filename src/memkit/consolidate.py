@@ -451,6 +451,7 @@ def _log_merge_run(
     conn: psycopg.Connection,
     *,
     user_id: str | None,
+    scope_id: str,
     model: str,
     memory_ids: list[str],
     raw: Any,
@@ -464,12 +465,13 @@ def _log_merge_run(
 
     row = conn.execute(
         """INSERT INTO judge_runs
-           (user_id,kind,model,prompt_version,input,output,error,
+           (user_id,workspace_id,kind,model,prompt_version,input,output,error,
             input_tokens,output_tokens,cost_usd,latency_ms,created_at)
-           VALUES (%s,'merge',%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+           VALUES (%s,(SELECT workspace_id FROM entities WHERE id=%s),'merge',%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
            RETURNING id""",
         (
             user_id,
+            scope_id,
             model,
             prompts.CONSOLIDATE_VERSION,
             Jsonb({"memory_ids": memory_ids}),
@@ -557,6 +559,7 @@ def _apply_merges(
                 amount_usd=maximum_cost,
                 limit_usd=monthly_limit_usd,
                 user_id=user_id,
+                scope_id=str(rows[0]["scope_id"]),
             )
         except jobs.BudgetExceeded:
             outcome.merge_skipped.append({"group": group, "reason": "monthly_cost_limit_reached"})
@@ -580,6 +583,7 @@ def _apply_merges(
             run_id = _log_merge_run(
                 conn,
                 user_id=user_id,
+                scope_id=str(rows[0]["scope_id"]),
                 model=model,
                 memory_ids=[str(row["id"]) for row in rows],
                 raw=result.raw,

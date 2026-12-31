@@ -22,6 +22,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Any
 
+import psycopg
 import yaml
 
 from . import (
@@ -30,6 +31,7 @@ from . import (
     dream,
     entities,
     operations,
+    organizations,
     outbox,
     privacy,
     reextract,
@@ -133,7 +135,6 @@ def cmd_users_create(args: argparse.Namespace) -> int:
     password = args.password or os.environ.get("MEMKIT_PASSWORD") or getpass.getpass("password: ")
     conn = _db()
     with transaction(conn):
-        entities.ensure_team(conn, name=get_settings().team_name)
         try:
             row = users.create(
                 conn,
@@ -204,19 +205,108 @@ def cmd_keys_revoke(args: argparse.Namespace) -> int:
     return 0
 
 
+def _workspace(conn: Any, reference: str) -> Any:
+    row = entities.workspace_by_slug(conn, reference)
+    if row is None:
+        raise SystemExit(f"unknown workspace: {reference}")
+    return row
+
+
+def _organization(conn: Any, slug: str) -> Any:
+    row = _workspace(conn, slug)
+    if row["kind"] != "team":
+        raise SystemExit(f"{slug} is a personal workspace, not an organization")
+    return row
+
+
+def cmd_organizations_create(args: argparse.Namespace) -> int:
+    """Create an organization. Its owner is named, never assumed."""
+    conn = _db()
+    owner = _resolve_user(conn, args.owner)
+    try:
+        with transaction(conn):
+            row = entities.create_organization(
+                conn, name=args.name, slug=args.slug, owner_user_id=str(owner["id"])
+            )
+    except psycopg.errors.UniqueViolation as exc:
+        raise SystemExit(f"slug is already taken: {args.slug}") from exc
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+    _json({"id": str(row["id"]), "slug": row["slug"], "owner": owner["handle"]})
+    return 0
+
+
+def cmd_organizations_list(_args: argparse.Namespace) -> int:
+    conn = _db()
+    _json(
+        [
+            {
+                "slug": row["slug"],
+                "name": row["name"],
+                "members": {
+                    member["handle"]: member["role"]
+                    for member in entities.members(conn, str(row["id"]))
+                },
+            }
+            for row in conn.execute(
+                "SELECT * FROM entities WHERE kind='team' AND archived_at IS NULL ORDER BY name"
+            ).fetchall()
+        ]
+    )
+    return 0
+
+
+def cmd_organizations_member(args: argparse.Namespace) -> int:
+    """Add, change or remove a member, leaving at least one owner."""
+    conn = _db()
+    organization = _organization(conn, args.slug)
+    member = _resolve_user(conn, args.user)
+    organization_id, user_id = str(organization["id"]), str(member["id"])
+    try:
+        with transaction(conn):
+            if not args.remove:
+                organizations.set_role(
+                    conn,
+                    organization_id=organization_id,
+                    user_id=user_id,
+                    role=args.role,
+                    add=True,
+                )
+            elif not organizations.remove(conn, organization_id=organization_id, user_id=user_id):
+                raise SystemExit(f"{member['handle']} is not a member")
+    except organizations.LastOwner as exc:
+        raise SystemExit(str(exc)) from exc
+    _json(
+        {
+            "organization": organization["slug"],
+            "user": member["handle"],
+            "role": None if args.remove else args.role,
+            "removed": bool(args.remove),
+        }
+    )
+    return 0
+
+
 def cmd_entities_create(args: argparse.Namespace) -> int:
     conn = _db()
     creator = _resolve_user(conn, args.user)
-    with transaction(conn):
-        row = entities.create(
-            conn,
-            kind=args.kind,
-            name=args.name,
-            slug=args.slug,
-            description=args.description or "",
-            created_by=str(creator["id"]),
-            aliases=list(args.alias or []),
-        )
+    caller = principal_module.load(conn, str(creator["id"]), workspace=args.workspace)
+    if not caller.may_write(caller.default_scope_id):
+        raise SystemExit(f"{creator['handle']} cannot add to {args.workspace}")
+    try:
+        with transaction(conn):
+            row = entities.create(
+                conn,
+                kind=args.kind,
+                name=args.name,
+                workspace_id=caller.default_scope_id,
+                slug=args.slug,
+                description=args.description or "",
+                created_by=str(creator["id"]),
+                aliases=list(args.alias or []),
+            )
+    except psycopg.errors.UniqueViolation as exc:
+        raise SystemExit(f"slug is already taken: {args.slug}") from exc
     _json({"id": str(row["id"]), "slug": row["slug"], "kind": row["kind"]})
     return 0
 
@@ -224,12 +314,15 @@ def cmd_entities_create(args: argparse.Namespace) -> int:
 def cmd_entities_list(_args: argparse.Namespace) -> int:
     conn = _db()
     rows = conn.execute(
-        "SELECT * FROM entities WHERE archived_at IS NULL ORDER BY kind, name"
+        """SELECT e.*, root.slug AS workspace FROM entities e
+             JOIN entities root ON root.id = e.workspace_id
+            WHERE e.archived_at IS NULL ORDER BY root.slug, e.kind, e.name"""
     ).fetchall()
     _json(
         [
             {
                 "slug": row["slug"],
+                "workspace": row["workspace"],
                 "kind": row["kind"],
                 "name": row["name"],
                 "aliases": entities.aliases_of(conn, str(row["id"])),
@@ -242,10 +335,15 @@ def cmd_entities_list(_args: argparse.Namespace) -> int:
 
 def cmd_entities_member(args: argparse.Namespace) -> int:
     conn = _db()
-    entity = entities.by_slug(conn, args.slug)
-    if entity is None:
-        raise SystemExit(f"unknown entity: {args.slug}")
+    organization = _organization(conn, args.workspace)
+    organization_id = str(organization["id"])
+    entity = entities.by_slug(conn, args.slug, workspace_id=organization_id)
+    if entity is None or str(entity["id"]) == organization_id:
+        raise SystemExit(f"unknown entity in {args.workspace}: {args.slug}")
     member = _resolve_user(conn, args.user)
+    inside = {str(row["user_id"]) for row in entities.members(conn, organization_id)}
+    if not args.remove and str(member["id"]) not in inside:
+        raise SystemExit(f"{member['handle']} is not a member of {args.workspace}")
     with transaction(conn):
         if args.remove:
             entities.remove_member(conn, entity_id=str(entity["id"]), user_id=str(member["id"]))
@@ -279,17 +377,16 @@ def cmd_import(args: argparse.Namespace) -> int:
     settings = get_settings()
     conn = _db()
     owner = _resolve_user(conn, args.user)
-    caller = principal_module.load(conn, str(owner["id"]))
+    try:
+        caller = principal_module.load(conn, str(owner["id"]), workspace=args.workspace)
+    except principal_module.UnknownScope as exc:
+        raise SystemExit(f"{owner['handle']} is not in workspace {args.workspace}") from exc
     inserted = deduplicated = redacted = 0
     with transaction(conn):
         for turn in turns:
             # A transcript belongs to whoever ran it; the repository it came
-            # from picks the scope when an entity answers to that name.
-            scope_id = caller.own_entity_id
-            if turn.project:
-                match = entities.resolve_alias(conn, turn.project)
-                if match is not None and str(match["id"]) in caller.writable_scope_ids:
-                    scope_id = str(match["id"])
+            # from picks the scope, by the rule live capture follows.
+            scope_id = principal_module.scope_for_workspace(conn, caller, turn.project)
             _, duplicate, was_redacted = store.add_message(
                 conn,
                 session_id=turn.session_id,
@@ -729,6 +826,22 @@ def main() -> int:
     revoke_key.add_argument("key_id")
     revoke_key.set_defaults(func=cmd_keys_revoke)
 
+    orgs = commands.add_parser("organizations", help="manage organizations").add_subparsers(
+        dest="action", required=True
+    )
+    create_org = orgs.add_parser("create")
+    create_org.add_argument("name")
+    create_org.add_argument("--owner", required=True, help="handle of the first owner")
+    create_org.add_argument("--slug")
+    create_org.set_defaults(func=cmd_organizations_create)
+    orgs.add_parser("list").set_defaults(func=cmd_organizations_list)
+    org_member = orgs.add_parser("member", help="add, change or remove a member")
+    org_member.add_argument("slug")
+    org_member.add_argument("--user", required=True)
+    org_member.add_argument("--role", default="member", choices=sorted(entities.MEMBER_ROLES))
+    org_member.add_argument("--remove", action="store_true")
+    org_member.set_defaults(func=cmd_organizations_member)
+
     ents = commands.add_parser("entities", help="manage shared scopes").add_subparsers(
         dest="action", required=True
     )
@@ -741,10 +854,12 @@ def main() -> int:
     create_entity.add_argument("--description")
     create_entity.add_argument("--alias", action="append")
     create_entity.add_argument("--user")
+    create_entity.add_argument("--workspace", help="organization slug; omitted for personal")
     create_entity.set_defaults(func=cmd_entities_create)
     ents.add_parser("list").set_defaults(func=cmd_entities_list)
     member = ents.add_parser("member")
     member.add_argument("slug")
+    member.add_argument("--workspace", required=True, help="organization slug")
     member.add_argument("--user")
     member.add_argument("--role", default="member", choices=sorted(entities.MEMBER_ROLES))
     member.add_argument("--remove", action="store_true")
@@ -753,6 +868,7 @@ def main() -> int:
     importer = commands.add_parser("import-claude-code", help="import transcripts as evidence")
     importer.add_argument("--root", default="~/.claude/projects")
     importer.add_argument("--user")
+    importer.add_argument("--workspace", help="organization slug; omitted for personal")
     importer.add_argument("--dry-run", action="store_true")
     importer.add_argument("--limit", type=int)
     importer.set_defaults(func=cmd_import)

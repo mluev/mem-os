@@ -151,12 +151,20 @@ def test_the_single_owner_column_survives_only_as_history() -> None:
 
 # `/v1/auth/logout` is deliberately open: revoking a cookie must work when the
 # session behind it has already expired, and the handler reads nothing but that
-# cookie. `/healthz` and `/readyz` are probes, `/v1/auth/login` is the door.
+# cookie. `/healthz` and `/readyz` are probes, `/v1/auth/login` is the door. The
+# two invitation routes serve somebody who has no account yet: what they hold is
+# the link, and it is checked before anything else happens. The two device
+# routes serve a machine that is not signed in yet: one asks, and the other gives
+# out a key only after a person approved it.
 UNAUTHENTICATED = {
     ("GET", "/healthz"),
     ("GET", "/readyz"),
+    ("POST", "/v1/auth/device"),
+    ("POST", "/v1/auth/device/token"),
     ("POST", "/v1/auth/login"),
     ("POST", "/v1/auth/logout"),
+    ("POST", "/v1/invites/preview"),
+    ("POST", "/v1/invites/register"),
 }
 
 

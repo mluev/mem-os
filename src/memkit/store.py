@@ -35,7 +35,7 @@ from . import (
 from .db import Row, advisory_lock, as_datetime, iso, utcnow
 from .embed import Embedder
 from .limits import MAX_MEMORY_CHARS, MAX_MESSAGE_CHARS, MIN_INDEX_CHARS
-from .principal import ScopeForbidden
+from .principal import ScopeForbidden, require_subject_fits
 
 REVIEW_STATUSES = frozenset({"pending", "confirmed", "declined"})
 
@@ -73,22 +73,40 @@ def require_scope_write(conn: psycopg.Connection, *, user_id: str, scope_id: str
 
     Call inside the write transaction. Shared row locks make concurrent disable,
     archive, membership removal or downgrade wait until this write completes.
+    The rule is the one `entities.visible_to` states; only the locks differ.
     """
     scope = conn.execute(
-        """SELECT e.user_id FROM entities e JOIN users u ON u.id=%s
-             WHERE e.id=%s AND e.archived_at IS NULL AND u.disabled_at IS NULL
-             FOR SHARE OF e,u""",
+        """SELECT e.id,e.visibility,root.id AS root_id,root.kind AS root_kind,
+                  root.user_id AS root_user_id
+             FROM entities e JOIN entities root ON root.id=e.workspace_id
+             JOIN users u ON u.id=%s
+            WHERE e.id=%s AND e.archived_at IS NULL AND root.archived_at IS NULL
+              AND u.disabled_at IS NULL
+              FOR SHARE OF e,root,u""",
         (user_id, scope_id),
     ).fetchone()
     if scope is None:
         raise ScopeForbidden(scope_id)
-    if str(scope["user_id"]) == user_id:
+    if str(scope["root_user_id"]) == user_id:
         return
-    membership = conn.execute(
-        """SELECT role FROM memberships WHERE entity_id=%s AND user_id=%s FOR SHARE""",
-        (scope_id, user_id),
-    ).fetchone()
-    if membership is None or membership["role"] not in entities.WRITER_ROLES:
+    if scope["root_kind"] != "team":
+        raise ScopeForbidden(scope_id)
+    roles = {
+        str(row["entity_id"]): row["role"]
+        for row in conn.execute(
+            """SELECT entity_id,role FROM memberships
+                WHERE user_id=%s AND entity_id IN (%s,%s) FOR SHARE""",
+            (user_id, scope["root_id"], scope["id"]),
+        )
+    }
+    if roles.get(str(scope["root_id"])) not in entities.WRITER_ROLES:
+        raise ScopeForbidden(scope_id)
+    if scope["id"] == scope["root_id"]:
+        return
+    own_role = roles.get(str(scope["id"]))
+    if own_role is None and scope["visibility"] == "team":
+        return
+    if own_role not in entities.WRITER_ROLES:
         raise ScopeForbidden(scope_id)
 
 
@@ -633,6 +651,7 @@ def add_memory(
     if review_status not in REVIEW_STATUSES:
         raise ValueError(f"unknown review status: {review_status!r}")
     provenance.validate(source_role)
+    require_subject_fits(conn, scope_id=scope_id, subject_id=subject_id)
     cleaned = security.redact(text)
     context, context_redactions = security.redact_value(context or {})
     tags, tag_redactions = security.redact_value(tags or [])
@@ -800,6 +819,14 @@ def update_memory(
     context, context_redactions = security.redact_value(context)
     tags, tag_redactions = security.redact_value(tags)
     current = _load_for_write(conn, memory_id=memory_id, scopes=scopes)
+    next_subject = current["subject_id"] if isinstance(subject_id, _Unchanged) else subject_id
+    next_scope = scope_id or str(current["scope_id"])
+    if next_scope != str(current["scope_id"]) or str(next_subject) != str(current["subject_id"]):
+        # Moving either end is a new statement about who may learn what. An
+        # edit that moves neither keeps a fact about someone who has since left.
+        require_subject_fits(
+            conn, scope_id=next_scope, subject_id=str(next_subject) if next_subject else None
+        )
     next_source_role = source_role or str(current["source_role"])
     provenance.validate(next_source_role)
     events = (

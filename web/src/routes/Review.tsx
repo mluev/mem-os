@@ -237,7 +237,7 @@ export function Review() {
       toast.success(action === "link_entity" ? `Linked to ${entity}` : "Dismissed", {
         description:
           action === "link_entity"
-            ? "The fact moved to the team scope and the alias is learned."
+            ? "The fact is now about them, and the name is learned."
             : undefined,
       });
     },
@@ -277,7 +277,7 @@ export function Review() {
           item.kind === "failed_job"
             ? "A failed job leaves the queue on its own after seven days."
             : "The budget line clears when spend falls back below the limit.",
-        action: { label: "Operations", onClick: () => void navigate({ to: "/ops" }) },
+        action: { label: "Operations", onClick: () => void navigate({ from: "/w/$workspace", to: "/w/$workspace/ops" }) },
       });
     },
     [navigate, resolve],
@@ -405,7 +405,7 @@ export function Review() {
               ? "Nothing of this kind is waiting. Clear the filter to see the rest."
               : "Every memory has been reviewed and no name is unplaced. New extractions will appear here."
           }
-          action={<Link className="button button-secondary" to="/memories">Browse memories</Link>}
+          action={<Link className="button button-secondary" from="/w/$workspace" to="/w/$workspace/memories">Browse memories</Link>}
         />
       ) : (
         <div

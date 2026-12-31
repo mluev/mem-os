@@ -75,13 +75,11 @@ class Settings(BaseSettings):
     )
     vertex_location: str = Field(default="", validation_alias="VERTEX_LOCATION")
 
-    # The shared scope every user belongs to, created on first start.
-    team_name: str = "Team"
-
     # Dashboard sessions. Secure is on by default because the deployment target
     # terminates TLS in front of the app; a plain local HTTP run turns it off.
     cookie_secure: bool = True
-    session_ttl_days: int = 14
+    # Renewed on every visit, so somebody who comes back within it is not asked again.
+    session_ttl_days: int = 30
 
     qdrant_url: str = "http://127.0.0.1:6333"
 
@@ -110,6 +108,9 @@ class Settings(BaseSettings):
     backup_dir: Path = DEFAULT_DATA_DIR / "backups"
 
     monthly_cost_limit_usd: float = 15.0
+    # What one workspace, personal or organization, may spend of that in a
+    # month. 0 sets no separate share: the instance ceiling alone applies.
+    workspace_monthly_cost_limit_usd: float = Field(default=0.0, ge=0)
     improvement_budget_usd: float = 10.0
 
     # Cheapest option. Swap for a claude-* model to compare on the same eval;

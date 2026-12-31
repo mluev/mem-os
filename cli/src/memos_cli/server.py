@@ -326,7 +326,7 @@ def dispatch(args, options):
         result["next"] = (
             "memos agents install; memos status"
             if entry.get("key")
-            else "memos setup to log in to this existing deployment"
+            else "memos login to log in to this existing deployment"
         )
     if args.action == "backup-download":
         # A separate SSH stream prevents buffering an entire database backup.

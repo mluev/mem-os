@@ -6,11 +6,10 @@ supersession targets and dreaming, all of which look across what a user can
 read. Turns are ingested with the session's recorded date, so extraction
 resolves "last week" against the benchmark's calendar rather than today's.
 
-Every benchmark user also joins the instance's team scope -- membership is
-system-managed -- so searches are narrowed to the conversation's own scope,
-and `team_routed` counts what the extractor sent to the team instead: a fact
-there is lost to this conversation and visible to every other one, which is
-the same confound memorybench removed with one container per conversation.
+A benchmark user belongs to no organization, so nothing it says can be filed
+anywhere another conversation reads. Servers before schema v4 put every user in
+one shared team; `team_routed` counts what the extractor sent there, and is
+zero on a current server.
 """
 
 from __future__ import annotations
@@ -60,23 +59,31 @@ class Memkit:
         """A fresh user and key for one conversation; returns the key."""
         handle = f"bench-{self.run_id}-{conversation.conversation_id}".lower()
         handle = "".join(c if c.isalnum() or c in "_.-" else "-" for c in handle)[:62]
-        user = _check(
+        password = secrets.token_urlsafe(24)
+        _check(
             self.http.post(
                 "/v1/users",
                 headers=self.admin,
                 json={
                     "handle": handle,
                     "display_name": f"Benchmark {conversation.conversation_id}",
-                    "password": secrets.token_urlsafe(24),
+                    "password": password,
                 },
             ),
             "create user",
         )
+        # Only a person can create their own key, so sign in as the new user.
+        login = self.http.post("/v1/auth/login", json={"handle": handle, "password": password})
+        _check(login, "sign in")
+        cookie = login.headers["set-cookie"].partition(";")[0]
+        # Sent by hand, because a Secure cookie is not returned over plain HTTP
+        # and one left in the jar would follow every later user's requests.
+        self.http.cookies.clear()
         key = _check(
             self.http.post(
                 "/v1/api-keys",
-                headers=self.admin,
-                json={"name": f"bench {self.run_id}", "user_id": user["id"]},
+                headers={"Cookie": cookie, "X-Requested-With": "memkit"},
+                json={"name": f"bench {self.run_id}"},
             ),
             "create key",
         )
