@@ -1,0 +1,30 @@
+# Overlay for one Compute Engine VM, where no platform terminates TLS. Caddy is
+# the only service reachable from outside; `app` keeps its loopback port.
+# In .env: COMPOSE_FILE=docker-compose.yml:deploy/gcp/compose.yml
+services:
+  app:
+    environment:
+      # Gemini through Vertex AI as the VM's service account, so no key is stored.
+      VERTEX_PROJECT: ${VERTEX_PROJECT:-}
+      VERTEX_LOCATION: ${VERTEX_LOCATION:-}
+
+  caddy:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      MEMOS_DOMAIN: ${MEMOS_DOMAIN:?set MEMOS_DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/gcp/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates and the ACME account. Losing them on every redeploy would
+      # run into Let's Encrypt's rate limits.
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

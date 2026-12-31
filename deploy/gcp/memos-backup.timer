@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily Mem OS backup, ahead of the VM's nightly disk snapshot
+
+[Timer]
+OnCalendar=*-*-* 02:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

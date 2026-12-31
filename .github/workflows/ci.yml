@@ -44,7 +44,11 @@ jobs:
       - run: uv run python -m tools.docblocks --check
       - run: uv run python tools/sync_cli_assets.py --check
       - run: uv export --locked --no-dev --no-emit-project -o /tmp/memkit-requirements.txt
-      - run: uv run pip-audit -r /tmp/memkit-requirements.txt
+      # Advisories are filed against torch's public version. PyPI does not know
+      # the CPU build's "+cpu" one, and pip-audit skips what PyPI does not know.
+      - run: sed -i -E 's/^(torch==[0-9.]+)\+cpu/\1/' /tmp/memkit-requirements.txt
+      # The export is the complete locked set, so nothing is left to resolve.
+      - run: uv run pip-audit --strict --no-deps --disable-pip -r /tmp/memkit-requirements.txt
 
   frontend:
     runs-on: ubuntu-latest
@@ -137,7 +141,9 @@ jobs:
         run: |
           uv build --project cli --wheel
           pnpm --dir sdk/typescript pack --pack-destination ../../dist
-          uv export --locked --no-dev --no-emit-project -o dist/requirements.txt
+          # The CPU torch build is on PyTorch's index only, and the export omits it.
+          echo '--extra-index-url https://download.pytorch.org/whl/cpu' > dist/requirements.txt
+          uv export --quiet --locked --no-dev --no-emit-project >> dist/requirements.txt
           uv run python tools/bundle_release.py
       - uses: actions/upload-artifact@v4
         with:
